@@ -142,7 +142,8 @@ void main() {
       await tester.pump();
       expect(followersTapped, isTrue);
 
-      await tester.ensureVisible(find.text('Design_Brief.pdf'));
+      await tester.drag(find.byType(ListView).first, const Offset(0, -180));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Design_Brief.pdf'));
       await tester.pump();
       expect(tappedPost?.id, 'p1');
