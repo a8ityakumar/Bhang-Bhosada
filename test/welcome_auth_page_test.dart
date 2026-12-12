@@ -75,14 +75,18 @@ void main() {
       expect(find.text('Full name'), findsOneWidget);
       expect(find.text('College or community (optional)'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Create Account'));
+      final submitButton = find.widgetWithText(FilledButton, 'Create Account');
+      await tester.ensureVisible(submitButton);
+      await tester.tap(submitButton);
       await tester.pump();
       expect(
         find.text('Enter a valid email and a password of 6+ characters.'),
         findsOneWidget,
       );
 
-      await tester.tap(find.text('Browse public feed first'));
+      final guestButton = find.text('Browse public feed first');
+      await tester.ensureVisible(guestButton);
+      await tester.tap(guestButton);
       await tester.pump();
       expect(guestTapped, isTrue);
 
