@@ -66,13 +66,14 @@ class SupabaseService {
     );
   }
 
-  /// Starts OAuth sign-in with Google via the system browser.
+  /// Starts OAuth sign-in with Google via the system browser, prompting account selection.
   Future<bool> signInWithGoogle() {
     return _client.auth.signInWithOAuth(
       OAuthProvider.google,
       redirectTo: kIsWeb ? null : SupabaseConfig.redirectUri,
       authScreenLaunchMode:
           kIsWeb ? LaunchMode.platformDefault : LaunchMode.externalApplication,
+      queryParams: const <String, String>{'prompt': 'select_account'},
     );
   }
 

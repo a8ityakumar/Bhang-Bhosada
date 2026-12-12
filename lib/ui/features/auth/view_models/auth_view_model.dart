@@ -82,7 +82,7 @@ class AuthViewModel extends ChangeNotifier {
         return true;
       }
     } on AuthException catch (error) {
-      _errorMessage = error.message;
+      _errorMessage = _friendlyAuthError(error);
       return false;
     } catch (_) {
       _errorMessage = 'Could not complete authentication. Try again.';
@@ -103,12 +103,29 @@ class AuthViewModel extends ChangeNotifier {
     try {
       await _authRepository.signInWithGoogle();
     } on AuthException catch (error) {
-      _errorMessage = error.message;
+      _errorMessage = _friendlyAuthError(error);
     } catch (_) {
       _errorMessage = 'Google sign-in could not be started.';
     } finally {
       _isSubmitting = false;
       notifyListeners();
     }
+  }
+
+  String _friendlyAuthError(AuthException error) {
+    final msg = error.message.toLowerCase();
+    final code = (error.code ?? '').toLowerCase();
+    if (msg.contains('provider is not enabled') || code == 'validation_failed') {
+      return 'Google Sign-In is not enabled in Supabase yet. Enable Google under Authentication > Providers, or sign up with email below.';
+    }
+    if (code == 'over_email_send_rate_limit' ||
+        msg.contains('rate limit') ||
+        error.statusCode == '429') {
+      return 'Too many confirmation emails sent right now. Disable "Confirm email" in Supabase Auth settings for instant sign-ups, or retry shortly.';
+    }
+    if (code == 'email_not_confirmed' || msg.contains('email not confirmed')) {
+      return 'Please confirm your email via the link sent to your inbox, or turn off "Confirm email" in Supabase Auth settings.';
+    }
+    return error.message;
   }
 }
