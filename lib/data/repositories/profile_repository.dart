@@ -81,20 +81,28 @@ class ProfileRepository {
     return ProfileApiModel.fromJson(json).toDomain();
   }
 
-  /// Returns the user IDs that [userId] follows.
+  /// Returns aggregate follower and following counts for [userId].
+  Future<({int followers, int following})> getFollowCounts(String userId) {
+    return _service.fetchFollowCounts(userId);
+  }
+
+  /// Returns the user IDs that [userId] follows (restricted to the signed-in owner).
   Future<Set<String>> getFollowingIds(String userId) async {
+    if (userId != _service.currentUser?.id) return const <String>{};
     final ids = await _service.fetchFollowingIds(userId);
     return ids.toSet();
   }
 
-  /// Returns the user IDs that follow [userId].
+  /// Returns the user IDs that follow [userId] (restricted to the signed-in owner).
   Future<Set<String>> getFollowerIds(String userId) async {
+    if (userId != _service.currentUser?.id) return const <String>{};
     final ids = await _service.fetchFollowerIds(userId);
     return ids.toSet();
   }
 
-  /// Loads follower [AppProfile]s for [userId].
+  /// Loads follower [AppProfile]s for the signed-in account owner only.
   Future<List<AppProfile>> getFollowerProfiles(String userId) async {
+    if (userId != _service.currentUser?.id) return const <AppProfile>[];
     final ids = await _service.fetchFollowerIds(userId);
     if (ids.isEmpty) return const <AppProfile>[];
     final rows = await _service.fetchProfilesByIds(ids);
@@ -103,8 +111,9 @@ class ProfileRepository {
         .toList(growable: false);
   }
 
-  /// Loads [AppProfile]s that [userId] is following.
+  /// Loads [AppProfile]s followed by the signed-in account owner only.
   Future<List<AppProfile>> getFollowingProfiles(String userId) async {
+    if (userId != _service.currentUser?.id) return const <AppProfile>[];
     final ids = await _service.fetchFollowingIds(userId);
     if (ids.isEmpty) return const <AppProfile>[];
     final rows = await _service.fetchProfilesByIds(ids);

@@ -340,6 +340,30 @@ class SupabaseService {
     return _client.from('comments').delete().eq('id', commentId);
   }
 
+  /// Fetches aggregate follower and following counts for [userId] without exposing member lists.
+  Future<({int followers, int following})> fetchFollowCounts(
+    String userId,
+  ) async {
+    final dynamic result = await _client.rpc(
+      'get_follow_counts',
+      params: <String, dynamic>{'target_user_id': userId},
+    );
+    if (result is List && result.isNotEmpty && result.first is Map) {
+      final row = result.first as Map;
+      return (
+        followers: (row['follower_count'] as num?)?.toInt() ?? 0,
+        following: (row['following_count'] as num?)?.toInt() ?? 0,
+      );
+    }
+    if (result is Map) {
+      return (
+        followers: (result['follower_count'] as num?)?.toInt() ?? 0,
+        following: (result['following_count'] as num?)?.toInt() ?? 0,
+      );
+    }
+    return (followers: 0, following: 0);
+  }
+
   /// Fetches follower IDs for [userId].
   Future<List<String>> fetchFollowerIds(String userId) async {
     final rows = await _client

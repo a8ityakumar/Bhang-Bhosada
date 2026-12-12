@@ -162,6 +162,13 @@ void main() {
 
       expect(find.text('Follow'), findsOneWidget);
       expect(find.text('Message'), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.text('42'),
+          matching: find.byType(InkWell),
+        ),
+        findsNothing,
+      );
 
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(textContrastGuideline));

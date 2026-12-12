@@ -73,14 +73,14 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
     try {
       final results = await Future.wait<dynamic>(<Future<dynamic>>[
         repo.getProfile(widget.author.id),
-        repo.getFollowerIds(widget.author.id),
-        repo.getFollowingIds(widget.author.id),
+        repo.getFollowCounts(widget.author.id),
       ]);
       if (!mounted) return;
+      final counts = results[1] as ({int followers, int following});
       setState(() {
         _freshProfile = results[0] as AppProfile?;
-        _followerCount = (results[1] as Set<String>).length;
-        _followingCount = (results[2] as Set<String>).length;
+        _followerCount = counts.followers;
+        _followingCount = counts.following;
       });
     } catch (_) {
       // Fall back smoothly to initial author snapshot if offline.
@@ -139,6 +139,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
   }
 
   void _openFollowList({required bool followers}) {
+    if (widget.feedViewModel.currentUserId != widget.author.id) return;
     final repo = widget.profileRepository;
     if (repo == null) return;
     FollowListSheet.show(
@@ -242,10 +243,12 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                           isOwnProfile: isOwnProfile,
                           isFollowing: isFollowing,
                           followBusy: _followBusy,
-                          onTapFollowers: widget.profileRepository != null
+                          onTapFollowers: isOwnProfile &&
+                                  widget.profileRepository != null
                               ? () => _openFollowList(followers: true)
                               : null,
-                          onTapFollowing: widget.profileRepository != null
+                          onTapFollowing: isOwnProfile &&
+                                  widget.profileRepository != null
                               ? () => _openFollowList(followers: false)
                               : null,
                           onPrimaryAction:
