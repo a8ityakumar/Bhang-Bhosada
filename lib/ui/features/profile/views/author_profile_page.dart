@@ -5,7 +5,6 @@ import '../../../../data/repositories/chat_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/app_profile.dart';
-import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/liquid_glass.dart';
@@ -13,10 +12,10 @@ import '../../chats/views/chat_thread_page.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/post_card.dart';
 import '../../feed/views/post_detail_sheet.dart';
-import 'instagram_profile_widgets.dart';
+import 'profile_header_widgets.dart';
 
-/// Public Instagram-style member profile with Follow / Unfollow, Message,
-/// follower stats, circular format highlights, and 3-column uploads grid.
+/// Minimal Liquid Glass member profile with Follow / Unfollow, Message,
+/// follower stats, and clean segmented Posts / Files & Media views.
 class AuthorProfilePage extends StatefulWidget {
   /// Creates an [AuthorProfilePage].
   const AuthorProfilePage({
@@ -60,27 +59,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
   int _followerCount = 0;
   int _followingCount = 0;
   bool _followBusy = false;
-  int _selectedTab = 0;
-  MediaKind? _highlightFilter;
-
-  static const List<ProfileTabDescriptor> _tabs = <ProfileTabDescriptor>[
-    ProfileTabDescriptor(
-      icon: Icons.grid_on_rounded,
-      label: 'Posts grid',
-    ),
-    ProfileTabDescriptor(
-      icon: Icons.play_circle_outline_rounded,
-      label: 'Videos and audio',
-    ),
-    ProfileTabDescriptor(
-      icon: Icons.description_outlined,
-      label: 'Notes and documents',
-    ),
-    ProfileTabDescriptor(
-      icon: Icons.view_agenda_outlined,
-      label: 'Feed list view',
-    ),
-  ];
+  int _selectedSegment = 0;
 
   @override
   void initState() {
@@ -186,31 +165,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
     );
   }
 
-  List<Post> _visiblePosts(List<Post> authorPosts) {
-    List<Post> base;
-    if (_selectedTab == 1) {
-      base = authorPosts
-          .where((p) =>
-              p.mediaKind == MediaKind.video || p.mediaKind == MediaKind.audio)
-          .toList(growable: false);
-    } else if (_selectedTab == 2) {
-      base = authorPosts
-          .where((p) =>
-              p.mediaKind == MediaKind.document ||
-              p.mediaKind == MediaKind.text ||
-              p.mediaKind == MediaKind.other)
-          .toList(growable: false);
-    } else {
-      base = authorPosts;
-    }
-
-    if (_highlightFilter == null) return base;
-    return base
-        .where((p) => p.mediaKind == _highlightFilter)
-        .toList(growable: false);
-  }
-
-  Future<void> _openGridPostModal(Post post) async {
+  Future<void> _openPostModal(Post post) async {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -246,7 +201,6 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
         final authorPosts = widget.feedViewModel.allPosts
             .where((post) => post.authorId == profile.id)
             .toList(growable: false);
-        final activePosts = _visiblePosts(authorPosts);
         final isFollowing = widget.feedViewModel.isFollowing(profile.id);
 
         return Scaffold(
@@ -255,7 +209,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
             title: Semantics(
               header: true,
               child: Text(
-                profile.handleLabel,
+                profile.primaryLabel,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium?.copyWith(
@@ -278,9 +232,9 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                       ]);
                     },
                     child: ListView(
-                      padding: const EdgeInsets.only(bottom: 36),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
                       children: [
-                        InstagramProfileHeader(
+                        CampusProfileHeroCard(
                           profile: profile,
                           postCount: authorPosts.length,
                           followerCount: _followerCount,
@@ -300,56 +254,40 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                               ? null
                               : () => _openMessageThread(profile),
                         ),
-                        const SizedBox(height: 6),
-                        InstagramHighlightsStrip(
-                          posts: authorPosts,
-                          selectedFilter: _highlightFilter,
-                          onSelectFilter: (kind) {
-                            setState(() {
-                              _highlightFilter =
-                                  (_highlightFilter == kind) ? null : kind;
-                            });
-                          },
-                        ),
-                        const SizedBox(height: 8),
-                        InstagramIconTabBar(
-                          tabs: _tabs,
-                          selectedIndex: _selectedTab,
+                        const SizedBox(height: 14),
+                        ProfileSegmentBar(
+                          labels: const <String>[
+                            'Uploads',
+                            'Files & Media',
+                          ],
+                          selectedIndex: _selectedSegment,
                           onSelect: (index) =>
-                              setState(() => _selectedTab = index),
+                              setState(() => _selectedSegment = index),
                         ),
-                        if (activePosts.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: LiquidGlassSurface(
-                              borderRadius: 20,
-                              padding: const EdgeInsets.all(22),
-                              child: Text(
-                                'No uploads match this view yet.',
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
+                        const SizedBox(height: 14),
+                        if (authorPosts.isEmpty)
+                          LiquidGlassSurface(
+                            borderRadius: 20,
+                            padding: const EdgeInsets.all(22),
+                            child: Text(
+                              'No uploads yet.',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
                           )
-                        else if (_selectedTab == 3)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                            child: Column(
-                              children: [
-                                for (var i = 0; i < activePosts.length; i++) ...[
-                                  if (i > 0) const SizedBox(height: 12),
-                                  _buildCard(context, activePosts[i]),
-                                ],
-                              ],
-                            ),
+                        else if (_selectedSegment == 1)
+                          MediaMosaicGrid(
+                            posts: authorPosts,
+                            onTapPost: _openPostModal,
                           )
-                        else
-                          InstagramMediaGrid(
-                            posts: activePosts,
-                            onTapPost: _openGridPostModal,
-                          ),
+                        else ...[
+                          for (var i = 0; i < authorPosts.length; i++) ...[
+                            if (i > 0) const SizedBox(height: 12),
+                            _buildCard(context, authorPosts[i]),
+                          ],
+                        ],
                       ],
                     ),
                   ),

@@ -9,22 +9,20 @@ import '../../../../data/repositories/chat_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/app_profile.dart';
-import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../auth/views/auth_sheet.dart';
-import '../../composer/views/composer_sheet.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/post_card.dart';
 import '../../feed/views/post_detail_sheet.dart';
 import '../view_models/profile_view_model.dart';
 import 'author_profile_page.dart';
-import 'instagram_profile_widgets.dart';
+import 'profile_header_widgets.dart';
 
-/// Instagram-inspired Profile & Saved Space showing member avatar note,
-/// follow stats, circular format highlights, and 3-column grid / feed views.
+/// Minimal Liquid Glass Space screen displaying member identity, follow stats,
+/// and original segmented views for Uploads, Files & Media, and Saved bookmarks.
 class ProfilePage extends StatefulWidget {
   /// Creates a [ProfilePage].
   const ProfilePage({
@@ -58,27 +56,7 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   late final ProfileViewModel _viewModel;
   StreamSubscription<AuthState>? _authSub;
-  int _selectedTab = 0;
-  MediaKind? _highlightFilter;
-
-  static const List<ProfileTabDescriptor> _tabs = <ProfileTabDescriptor>[
-    ProfileTabDescriptor(
-      icon: Icons.grid_on_rounded,
-      label: 'Posts grid',
-    ),
-    ProfileTabDescriptor(
-      icon: Icons.play_circle_outline_rounded,
-      label: 'Videos and audio',
-    ),
-    ProfileTabDescriptor(
-      icon: Icons.bookmark_outline_rounded,
-      label: 'Saved posts',
-    ),
-    ProfileTabDescriptor(
-      icon: Icons.view_agenda_outlined,
-      label: 'Feed list view',
-    ),
-  ];
+  int _selectedSegment = 0;
 
   @override
   void initState() {
@@ -107,61 +85,6 @@ class _ProfilePageState extends State<ProfilePage> {
     );
     if (signedIn && mounted) {
       await _viewModel.load();
-    }
-  }
-
-  Future<void> _openNewPost() async {
-    final created = await ComposerSheet.show(
-      context,
-      feedRepository: widget.feedRepository,
-    );
-    if (created != null && mounted) {
-      widget.feedViewModel.prependPost(created);
-      await _viewModel.load();
-    }
-  }
-
-  Future<void> _openNoteDialog() async {
-    final controller = TextEditingController(
-      text: _viewModel.profile?.statusNote ?? '',
-    );
-    final saved = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Share a Note'),
-          content: TextField(
-            controller: controller,
-            maxLength: 60,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Status note',
-              hintText: 'Studying in library, dropping notes soon...',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(''),
-              child: const Text('Clear'),
-            ),
-            FilledButton(
-              onPressed: () =>
-                  Navigator.of(dialogContext).pop(controller.text),
-              child: const Text('Share'),
-            ),
-          ],
-        );
-      },
-    );
-    controller.dispose();
-    if (saved == null || !mounted) return;
-    final ok = await _viewModel.saveStatusNote(saved);
-    if (ok && mounted) {
-      await widget.feedViewModel.refresh(silent: true);
     }
   }
 
@@ -211,8 +134,6 @@ class _ProfilePageState extends State<ProfilePage> {
         TextEditingController(text: profile?.username ?? '');
     final campusController =
         TextEditingController(text: profile?.campusTag ?? '');
-    final noteController =
-        TextEditingController(text: profile?.statusNote ?? '');
     final websiteController =
         TextEditingController(text: profile?.websiteUrl ?? '');
     final bioController = TextEditingController(text: profile?.bio ?? '');
@@ -295,15 +216,6 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                     const SizedBox(height: 12),
                     TextField(
-                      controller: noteController,
-                      maxLength: 60,
-                      decoration: const InputDecoration(
-                        labelText: 'Avatar Note (optional)',
-                        hintText: 'Note...',
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
                       controller: campusController,
                       decoration: const InputDecoration(
                         labelText: 'College / Community Tag (optional)',
@@ -315,7 +227,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       controller: websiteController,
                       keyboardType: TextInputType.url,
                       decoration: const InputDecoration(
-                        labelText: 'Website / Portfolio Link (optional)',
+                        labelText: 'Link (optional)',
                         hintText: 'github.com/alexk',
                       ),
                     ),
@@ -352,7 +264,6 @@ class _ProfilePageState extends State<ProfilePage> {
                                 campusTag: campusController.text,
                                 username: handleController.text,
                                 bio: bioController.text,
-                                statusNote: noteController.text,
                                 websiteUrl: websiteController.text,
                               );
                               if (ok && sheetContext.mounted) {
@@ -384,31 +295,11 @@ class _ProfilePageState extends State<ProfilePage> {
     nameController.dispose();
     handleController.dispose();
     campusController.dispose();
-    noteController.dispose();
     websiteController.dispose();
     bioController.dispose();
   }
 
-  List<Post> _visiblePosts() {
-    List<Post> base;
-    if (_selectedTab == 1) {
-      base = _viewModel.myPosts
-          .where((p) =>
-              p.mediaKind == MediaKind.video || p.mediaKind == MediaKind.audio)
-          .toList(growable: false);
-    } else if (_selectedTab == 2) {
-      base = _viewModel.savedPosts;
-    } else {
-      base = _viewModel.myPosts;
-    }
-
-    if (_highlightFilter == null) return base;
-    return base
-        .where((p) => p.mediaKind == _highlightFilter)
-        .toList(growable: false);
-  }
-
-  Future<void> _openGridPostModal(Post post) async {
+  Future<void> _openPostModal(Post post) async {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -492,7 +383,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Sign in to build your Instagram-style portfolio, connect with followers, and save posts.',
+                            'Sign in to manage your uploads, follow creators, and keep saved posts.',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -518,7 +409,8 @@ class _ProfilePageState extends State<ProfilePage> {
 
         final profile = _viewModel.profile ??
             const AppProfile(id: 'me', displayName: 'Member');
-        final activePosts = _visiblePosts();
+        final activePosts =
+            _selectedSegment == 2 ? _viewModel.savedPosts : _viewModel.myPosts;
 
         return Scaffold(
           backgroundColor: Colors.transparent,
@@ -527,9 +419,7 @@ class _ProfilePageState extends State<ProfilePage> {
             title: Semantics(
               header: true,
               child: Text(
-                profile.handleLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                'Space',
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.4,
@@ -537,11 +427,6 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ),
             actions: [
-              IconButton(
-                tooltip: 'New post or file upload',
-                onPressed: _openNewPost,
-                icon: const Icon(Icons.add_box_outlined),
-              ),
               TextButton(
                 onPressed: _viewModel.signOut,
                 child: const Text('Sign Out'),
@@ -558,15 +443,14 @@ class _ProfilePageState extends State<ProfilePage> {
                   child: _viewModel.isLoading
                       ? const Center(child: CircularProgressIndicator())
                       : ListView(
-                          padding: const EdgeInsets.only(bottom: 120),
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
                           children: [
-                            InstagramProfileHeader(
+                            CampusProfileHeroCard(
                               profile: profile,
                               postCount: _viewModel.myPosts.length,
                               followerCount: _viewModel.followerCount,
                               followingCount: _viewModel.followingCount,
                               isOwnProfile: true,
-                              onTapStatusNote: _openNoteDialog,
                               onTapFollowers: () =>
                                   _openFollowList(followers: true),
                               onTapFollowing: () =>
@@ -574,88 +458,68 @@ class _ProfilePageState extends State<ProfilePage> {
                               onPrimaryAction: _openEditProfile,
                               onSecondaryAction: () => _shareProfile(profile),
                             ),
-                            const SizedBox(height: 6),
-                            InstagramHighlightsStrip(
-                              posts: _viewModel.myPosts,
-                              selectedFilter: _highlightFilter,
-                              onSelectFilter: (kind) {
-                                setState(() {
-                                  _highlightFilter =
-                                      (_highlightFilter == kind) ? null : kind;
-                                });
-                              },
-                              showNewAction: true,
-                              onNewTap: _openNewPost,
-                            ),
-                            const SizedBox(height: 8),
-                            InstagramIconTabBar(
-                              tabs: _tabs,
-                              selectedIndex: _selectedTab,
+                            const SizedBox(height: 14),
+                            ProfileSegmentBar(
+                              labels: const <String>[
+                                'Uploads',
+                                'Files & Media',
+                                'Saved',
+                              ],
+                              selectedIndex: _selectedSegment,
                               onSelect: (index) =>
-                                  setState(() => _selectedTab = index),
+                                  setState(() => _selectedSegment = index),
                             ),
+                            const SizedBox(height: 14),
                             if (activePosts.isEmpty)
-                              Padding(
-                                padding: const EdgeInsets.all(24),
-                                child: LiquidGlassSurface(
-                                  borderRadius: 20,
-                                  padding: const EdgeInsets.all(22),
-                                  child: Column(
-                                    children: [
-                                      Icon(
-                                        _selectedTab == 2
-                                            ? Icons.bookmark_border_rounded
-                                            : Icons.collections_outlined,
-                                        size: 32,
+                              LiquidGlassSurface(
+                                borderRadius: 22,
+                                padding: const EdgeInsets.all(26),
+                                child: Column(
+                                  children: [
+                                    Icon(
+                                      _selectedSegment == 2
+                                          ? Icons.bookmark_border_rounded
+                                          : Icons.collections_outlined,
+                                      size: 32,
+                                      color:
+                                          theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      _selectedSegment == 2
+                                          ? 'No saved posts yet'
+                                          : 'Nothing uploaded yet',
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      _selectedSegment == 2
+                                          ? 'Bookmark posts from the feed to save them here.'
+                                          : 'Tap + on the Home page to upload notes, photos, videos, or files.',
+                                      textAlign: TextAlign.center,
+                                      style:
+                                          theme.textTheme.bodySmall?.copyWith(
                                         color:
                                             theme.colorScheme.onSurfaceVariant,
                                       ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        _selectedTab == 2
-                                            ? 'No saved posts yet'
-                                            : 'Nothing uploaded here yet',
-                                        style: theme.textTheme.bodyMedium
-                                            ?.copyWith(
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        _selectedTab == 2
-                                            ? 'Bookmark posts from the feed to keep quick access here.'
-                                            : 'Tap + to upload photos, videos, PDFs, audio, or notes.',
-                                        textAlign: TextAlign.center,
-                                        style:
-                                            theme.textTheme.bodySmall?.copyWith(
-                                          color: theme
-                                              .colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              )
-                            else if (_selectedTab == 3)
-                              Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                                child: Column(
-                                  children: [
-                                    for (var i = 0;
-                                        i < activePosts.length;
-                                        i++) ...[
-                                      if (i > 0) const SizedBox(height: 12),
-                                      _buildCard(context, activePosts[i]),
-                                    ],
+                                    ),
                                   ],
                                 ),
                               )
-                            else
-                              InstagramMediaGrid(
+                            else if (_selectedSegment == 1)
+                              MediaMosaicGrid(
                                 posts: activePosts,
-                                onTapPost: _openGridPostModal,
-                              ),
+                                onTapPost: _openPostModal,
+                              )
+                            else ...[
+                              for (var i = 0; i < activePosts.length; i++) ...[
+                                if (i > 0) const SizedBox(height: 12),
+                                _buildCard(context, activePosts[i]),
+                              ],
+                            ],
                           ],
                         ),
                 ),

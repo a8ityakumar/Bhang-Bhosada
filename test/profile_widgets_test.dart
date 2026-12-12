@@ -5,7 +5,7 @@ import 'package:open_campus/domain/models/media_kind.dart';
 import 'package:open_campus/domain/models/post.dart';
 import 'package:open_campus/ui/core/theme/app_theme.dart';
 import 'package:open_campus/ui/core/widgets/liquid_glass.dart';
-import 'package:open_campus/ui/features/profile/views/instagram_profile_widgets.dart';
+import 'package:open_campus/ui/features/profile/views/profile_header_widgets.dart';
 
 void main() {
   const sampleProfile = AppProfile(
@@ -13,9 +13,8 @@ void main() {
     displayName: 'Aditya Kumar',
     username: 'a8ityakumar',
     campusTag: 'Design • Visual Arts',
-    bio: 'graphic designer • visual artist',
-    statusNote: 'Note...',
-    websiteUrl: 'sptfy.in/d7I4',
+    bio: 'Sharing notes, photography, and studio files.',
+    websiteUrl: 'opencampus.app',
   );
 
   final samplePosts = <Post>[
@@ -23,9 +22,10 @@ void main() {
       id: 'p1',
       authorId: 'u1',
       author: sampleProfile,
-      caption: 'Sunset water reflections',
+      caption: 'Architecture brief',
       mediaKind: MediaKind.document,
       fileName: 'Design_Brief.pdf',
+      fileSizeBytes: 24000,
       createdAt: DateTime(2026, 12, 12),
     ),
     Post(
@@ -37,28 +37,18 @@ void main() {
       fileName: 'Track_01.mp3',
       createdAt: DateTime(2026, 12, 12),
     ),
-    Post(
-      id: 'p3',
-      authorId: 'u1',
-      author: sampleProfile,
-      caption: 'Campus study note',
-      mediaKind: MediaKind.text,
-      createdAt: DateTime(2026, 12, 12),
-    ),
   ];
 
   testWidgets(
-      'Instagram profile widgets render stats, note bubble, highlights, tabs, grid, and pass a11y checks',
+      'CampusProfileHeroCard, ProfileSegmentBar, and MediaMosaicGrid render cleanly and pass a11y checks',
       (WidgetTester tester) async {
     final handle = tester.ensureSemantics();
     try {
-      var noteTapped = false;
       var editTapped = false;
       var shareTapped = false;
       var followersTapped = false;
       Post? tappedPost;
-      var selectedTab = 0;
-      MediaKind? selectedHighlight;
+      var segment = 0;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -68,40 +58,26 @@ void main() {
               return Scaffold(
                 body: LiquidBackground(
                   child: ListView(
+                    padding: const EdgeInsets.all(16),
                     children: [
-                      InstagramProfileHeader(
+                      CampusProfileHeroCard(
                         profile: sampleProfile,
                         postCount: 17,
                         followerCount: 187,
                         followingCount: 315,
                         isOwnProfile: true,
-                        onTapStatusNote: () => noteTapped = true,
                         onTapFollowers: () => followersTapped = true,
                         onPrimaryAction: () => editTapped = true,
                         onSecondaryAction: () => shareTapped = true,
                       ),
-                      InstagramHighlightsStrip(
-                        posts: samplePosts,
-                        selectedFilter: selectedHighlight,
-                        onSelectFilter: (kind) =>
-                            setState(() => selectedHighlight = kind),
-                        showNewAction: true,
+                      const SizedBox(height: 12),
+                      ProfileSegmentBar(
+                        labels: const <String>['Uploads', 'Files & Media', 'Saved'],
+                        selectedIndex: segment,
+                        onSelect: (i) => setState(() => segment = i),
                       ),
-                      InstagramIconTabBar(
-                        tabs: const <ProfileTabDescriptor>[
-                          ProfileTabDescriptor(
-                            icon: Icons.grid_on_rounded,
-                            label: 'Posts grid',
-                          ),
-                          ProfileTabDescriptor(
-                            icon: Icons.play_circle_outline_rounded,
-                            label: 'Videos',
-                          ),
-                        ],
-                        selectedIndex: selectedTab,
-                        onSelect: (i) => setState(() => selectedTab = i),
-                      ),
-                      InstagramMediaGrid(
+                      const SizedBox(height: 12),
+                      MediaMosaicGrid(
                         posts: samplePosts,
                         onTapPost: (post) => tappedPost = post,
                       ),
@@ -114,33 +90,34 @@ void main() {
         ),
       );
 
-      expect(find.text('@a8ityakumar'), findsOneWidget);
       expect(find.text('Aditya Kumar'), findsOneWidget);
-      expect(find.text('Note...'), findsOneWidget);
+      expect(find.text('@a8ityakumar'), findsOneWidget);
+      expect(find.text('17'), findsOneWidget);
+      expect(find.text('187'), findsOneWidget);
+      expect(find.text('315'), findsOneWidget);
       expect(find.text('Edit Profile'), findsOneWidget);
-      expect(find.text('Share Profile'), findsOneWidget);
-      expect(find.text('Design_Brief.pdf'), findsOneWidget);
+      expect(find.text('Share'), findsOneWidget);
 
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(textContrastGuideline));
 
-      await tester.tap(find.text('Note...'));
-      await tester.pump();
-      expect(noteTapped, isTrue);
-
       await tester.tap(find.text('Edit Profile'));
       await tester.pump();
       expect(editTapped, isTrue);
 
-      await tester.tap(find.text('Share Profile'));
+      await tester.tap(find.text('Share'));
       await tester.pump();
       expect(shareTapped, isTrue);
 
-      await tester.tap(find.bySemanticsLabel('187 followers'));
+      await tester.tap(find.bySemanticsLabel('187 Followers'));
       await tester.pump();
       expect(followersTapped, isTrue);
+
+      await tester.tap(find.text('Files & Media'));
+      await tester.pumpAndSettle();
+      expect(segment, 1);
 
       await tester.drag(find.byType(ListView).first, const Offset(0, -180));
       await tester.pumpAndSettle();
@@ -153,7 +130,7 @@ void main() {
   });
 
   testWidgets(
-      'InstagramProfileHeader renders Follow and Message actions for other profiles',
+      'CampusProfileHeroCard renders Follow and Message actions in light theme with a11y',
       (WidgetTester tester) async {
     final handle = tester.ensureSemantics();
     try {
@@ -165,15 +142,18 @@ void main() {
           theme: AppTheme.light(),
           home: Scaffold(
             body: LiquidBackground(
-              child: InstagramProfileHeader(
-                profile: sampleProfile,
-                postCount: 3,
-                followerCount: 42,
-                followingCount: 19,
-                isOwnProfile: false,
-                isFollowing: false,
-                onPrimaryAction: () => followed = true,
-                onSecondaryAction: () => messaged = true,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: CampusProfileHeroCard(
+                  profile: sampleProfile,
+                  postCount: 2,
+                  followerCount: 42,
+                  followingCount: 19,
+                  isOwnProfile: false,
+                  isFollowing: false,
+                  onPrimaryAction: () => followed = true,
+                  onSecondaryAction: () => messaged = true,
+                ),
               ),
             ),
           ),
