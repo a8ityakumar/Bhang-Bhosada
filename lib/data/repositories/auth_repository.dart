@@ -27,7 +27,7 @@ class AuthRepository {
     await _service.signInWithEmail(email: email, password: password);
   }
 
-  /// Creates a new account with [email], [password], and optional [displayName].
+  /// Creates a new account with [email], [password], and optional profile fields.
   ///
   /// Returns `true` if a session was established immediately, or `false` if
   /// email confirmation is required by the Supabase project.
@@ -35,11 +35,13 @@ class AuthRepository {
     required String email,
     required String password,
     String? displayName,
+    String? campusTag,
   }) async {
     final response = await _service.signUpWithEmail(
       email: email,
       password: password,
       displayName: displayName,
+      campusTag: campusTag,
     );
     return response.session != null;
   }

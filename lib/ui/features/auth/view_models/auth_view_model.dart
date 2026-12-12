@@ -28,19 +28,24 @@ class AuthViewModel extends ChangeNotifier {
   /// Informational confirmation message (such as a verification email prompt).
   String? get infoMessage => _infoMessage;
 
-  /// Toggles between sign-in and sign-up modes.
-  void toggleMode() {
-    _isSignUpMode = !_isSignUpMode;
+  /// Sets [isSignUpMode] explicitly and clears transient messages.
+  void setSignUpMode(bool signUp) {
+    if (_isSignUpMode == signUp) return;
+    _isSignUpMode = signUp;
     _errorMessage = null;
     _infoMessage = null;
     notifyListeners();
   }
 
-  /// Submits the email/password form and returns `true` if the sheet should close.
+  /// Toggles between sign-in and sign-up modes.
+  void toggleMode() => setSignUpMode(!_isSignUpMode);
+
+  /// Submits the email/password form and returns `true` if a session is active.
   Future<bool> submitEmail({
     required String email,
     required String password,
     String? displayName,
+    String? campusTag,
   }) async {
     final trimmedEmail = email.trim();
     if (trimmedEmail.isEmpty || password.length < 6) {
@@ -60,6 +65,7 @@ class AuthViewModel extends ChangeNotifier {
           email: trimmedEmail,
           password: password,
           displayName: displayName,
+          campusTag: campusTag,
         );
         if (!hasSession) {
           _infoMessage =

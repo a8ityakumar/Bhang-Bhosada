@@ -45,18 +45,23 @@ class SupabaseService {
     );
   }
 
-  /// Registers a new account with [email], [password], and optional [displayName].
+  /// Registers a new account with [email], [password], and optional [displayName] and [campusTag].
   Future<AuthResponse> signUpWithEmail({
     required String email,
     required String password,
     String? displayName,
+    String? campusTag,
   }) {
+    final metadata = <String, dynamic>{
+      if (displayName != null && displayName.trim().isNotEmpty)
+        'full_name': displayName.trim(),
+      if (campusTag != null && campusTag.trim().isNotEmpty)
+        'campus_tag': campusTag.trim(),
+    };
     return _client.auth.signUp(
       email: email,
       password: password,
-      data: displayName != null && displayName.trim().isNotEmpty
-          ? {'full_name': displayName.trim()}
-          : null,
+      data: metadata.isEmpty ? null : metadata,
       emailRedirectTo: kIsWeb ? null : SupabaseConfig.redirectUri,
     );
   }

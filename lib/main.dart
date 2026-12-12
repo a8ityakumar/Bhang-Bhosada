@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -7,6 +9,7 @@ import 'data/repositories/feed_repository.dart';
 import 'data/repositories/profile_repository.dart';
 import 'data/services/supabase_service.dart';
 import 'ui/core/theme/app_theme.dart';
+import 'ui/features/auth/views/welcome_auth_page.dart';
 import 'ui/features/home/views/home_shell.dart';
 
 Future<void> main() async {
@@ -31,8 +34,8 @@ Future<void> main() async {
   );
 }
 
-/// Root widget configuring the minimal light/dark themes and [HomeShell].
-class OpenCampusApp extends StatelessWidget {
+/// Root widget configuring minimal light/dark themes and initial auth gate.
+class OpenCampusApp extends StatefulWidget {
   /// Creates an [OpenCampusApp].
   const OpenCampusApp({
     super.key,
@@ -51,17 +54,59 @@ class OpenCampusApp extends StatelessWidget {
   final FeedRepository feedRepository;
 
   @override
+  State<OpenCampusApp> createState() => _OpenCampusAppState();
+}
+
+class _OpenCampusAppState extends State<OpenCampusApp> {
+  StreamSubscription<AuthState>? _authSub;
+  bool _browsingAsGuest = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _authSub = widget.authRepository.authChanges.listen((event) {
+      if (!mounted) return;
+      if (event.event == AuthChangeEvent.signedOut) {
+        setState(() => _browsingAsGuest = false);
+      } else {
+        setState(() {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final showAppShell = widget.authRepository.isSignedIn || _browsingAsGuest;
+
     return MaterialApp(
       title: 'OpenCampus',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system,
-      home: HomeShell(
-        authRepository: authRepository,
-        profileRepository: profileRepository,
-        feedRepository: feedRepository,
+      home: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 240),
+        child: showAppShell
+            ? HomeShell(
+                key: const ValueKey<String>('home-shell'),
+                authRepository: widget.authRepository,
+                profileRepository: widget.profileRepository,
+                feedRepository: widget.feedRepository,
+              )
+            : WelcomeAuthPage(
+                key: const ValueKey<String>('welcome-auth'),
+                authRepository: widget.authRepository,
+                onAuthenticated: () => setState(() {}),
+                onContinueAsGuest: () {
+                  setState(() => _browsingAsGuest = true);
+                },
+              ),
       ),
     );
   }
