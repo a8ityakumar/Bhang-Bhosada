@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../../data/repositories/auth_repository.dart';
-import '../../../../data/repositories/feed_repository.dart';
-import '../../../../domain/models/media_kind.dart';
-import '../../../../domain/models/post.dart';
+import '../../../data/repositories/auth_repository.dart';
+import '../../../data/repositories/feed_repository.dart';
+import '../../../domain/models/media_kind.dart';
+import '../../../domain/models/post.dart';
 
-/// ViewModel managing the social feed, filtering, likes, and live updates.
+/// ViewModel managing the social feed, search, filtering, likes, bookmarks, and live updates.
 class FeedViewModel extends ChangeNotifier {
   /// Creates a [FeedViewModel].
   FeedViewModel({
@@ -23,16 +23,69 @@ class FeedViewModel extends ChangeNotifier {
   StreamSubscription<AuthState>? _authSub;
   RealtimeChannel? _feedChannel;
 
-  List<Post> _posts = const <Post>[];
+  List<Post> _allPosts = const <Post>[];
   MediaKind? _selectedFilter;
+  String? _selectedCampusTag;
+  String _searchQuery = '';
   bool _isLoading = false;
   String? _errorMessage;
 
-  /// Current list of feed posts.
-  List<Post> get posts => _posts;
+  /// All loaded posts before local search or campus filtering.
+  List<Post> get allPosts => _allPosts;
+
+  /// Posts filtered by [selectedFilter], [selectedCampusTag], and [searchQuery].
+  List<Post> get posts {
+    final query = _searchQuery.trim().toLowerCase();
+    return _allPosts.where((post) {
+      if (_selectedFilter != null && post.mediaKind != _selectedFilter) {
+        return false;
+      }
+      if (_selectedCampusTag != null &&
+          post.author.campusTag.trim().toLowerCase() !=
+              _selectedCampusTag!.toLowerCase()) {
+        return false;
+      }
+      if (query.isNotEmpty) {
+        final haystack = <String>[
+          post.caption,
+          post.fileName ?? '',
+          post.author.primaryLabel,
+          post.author.username ?? '',
+          post.author.campusTag,
+        ].join(' ').toLowerCase();
+        if (!haystack.contains(query)) return false;
+      }
+      return true;
+    }).toList(growable: false);
+  }
+
+  /// Distinct non-empty campus/community tags present across loaded posts.
+  List<String> get availableCampusTags {
+    final seen = <String>{};
+    final tags = <String>[];
+    for (final post in _allPosts) {
+      final tag = post.author.campusTag.trim();
+      if (tag.isNotEmpty && seen.add(tag.toLowerCase())) {
+        tags.add(tag);
+      }
+    }
+    return tags;
+  }
+
+  /// Counts loaded posts matching [kind], or all posts when [kind] is `null`.
+  int countByKind(MediaKind? kind) {
+    if (kind == null) return _allPosts.length;
+    return _allPosts.where((p) => p.mediaKind == kind).length;
+  }
 
   /// Currently active media filter, or `null` when showing all posts.
   MediaKind? get selectedFilter => _selectedFilter;
+
+  /// Currently selected campus/community filter tag, if any.
+  String? get selectedCampusTag => _selectedCampusTag;
+
+  /// Current search query used in Explore.
+  String get searchQuery => _searchQuery;
 
   /// Whether the feed is currently fetching data.
   bool get isLoading => _isLoading;
@@ -57,12 +110,33 @@ class FeedViewModel extends ChangeNotifier {
     await refresh();
   }
 
-  /// Changes the active [MediaKind] filter and reloads posts.
-  Future<void> setFilter(MediaKind? kind) async {
+  /// Updates the active [MediaKind] filter without blocking the UI.
+  void setFilter(MediaKind? kind) {
     if (_selectedFilter == kind) return;
     _selectedFilter = kind;
     notifyListeners();
-    await refresh();
+  }
+
+  /// Updates the active campus/community tag filter.
+  void setCampusTag(String? tag) {
+    final next = (_selectedCampusTag == tag) ? null : tag;
+    _selectedCampusTag = next;
+    notifyListeners();
+  }
+
+  /// Updates the live search query string.
+  void setSearchQuery(String query) {
+    if (_searchQuery == query) return;
+    _searchQuery = query;
+    notifyListeners();
+  }
+
+  /// Clears active Explore filters.
+  void clearFilters() {
+    _selectedFilter = null;
+    _selectedCampusTag = null;
+    _searchQuery = '';
+    notifyListeners();
   }
 
   /// Fetches posts from Supabase.
@@ -74,7 +148,7 @@ class FeedViewModel extends ChangeNotifier {
     }
 
     try {
-      _posts = await _feedRepository.getPosts(mediaKind: _selectedFilter);
+      _allPosts = await _feedRepository.getPosts();
       _errorMessage = null;
     } on PostgrestException catch (error) {
       _errorMessage = error.message;
@@ -88,16 +162,13 @@ class FeedViewModel extends ChangeNotifier {
 
   /// Prepends a newly published [post] immediately after creation.
   void prependPost(Post post) {
-    if (_selectedFilter != null && post.mediaKind != _selectedFilter) {
-      return;
-    }
-    _posts = <Post>[post, ..._posts];
+    _allPosts = <Post>[post, ..._allPosts];
     notifyListeners();
   }
 
   /// Updates the comment count on [postId] locally after a comment is added.
   void incrementCommentCount(String postId, int delta) {
-    _posts = _posts
+    _allPosts = _allPosts
         .map((post) {
           if (post.id != postId) return post;
           final next = (post.commentCount + delta).clamp(0, 1000000);
@@ -115,7 +186,7 @@ class FeedViewModel extends ChangeNotifier {
       likeCount: (post.likeCount + (shouldLike ? 1 : -1)).clamp(0, 1000000),
     );
 
-    _posts = _posts
+    _allPosts = _allPosts
         .map((item) => item.id == post.id ? optimistic : item)
         .toList(growable: false);
     notifyListeners();
@@ -123,8 +194,31 @@ class FeedViewModel extends ChangeNotifier {
     try {
       await _feedRepository.setLiked(postId: post.id, shouldLike: shouldLike);
     } catch (_) {
-      // Revert optimistic update on failure.
-      _posts = _posts
+      _allPosts = _allPosts
+          .map((item) => item.id == post.id ? post : item)
+          .toList(growable: false);
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  /// Optimistically toggles the saved/bookmark state of [post] and syncs to Supabase.
+  Future<void> toggleBookmark(Post post) async {
+    final shouldBookmark = !post.isBookmarkedByMe;
+    final optimistic = post.copyWith(isBookmarkedByMe: shouldBookmark);
+
+    _allPosts = _allPosts
+        .map((item) => item.id == post.id ? optimistic : item)
+        .toList(growable: false);
+    notifyListeners();
+
+    try {
+      await _feedRepository.setBookmarked(
+        postId: post.id,
+        shouldBookmark: shouldBookmark,
+      );
+    } catch (_) {
+      _allPosts = _allPosts
           .map((item) => item.id == post.id ? post : item)
           .toList(growable: false);
       notifyListeners();
@@ -135,7 +229,8 @@ class FeedViewModel extends ChangeNotifier {
   /// Deletes [post] from Supabase and removes it from the feed list.
   Future<void> deletePost(Post post) async {
     await _feedRepository.deletePost(post);
-    _posts = _posts.where((item) => item.id != post.id).toList(growable: false);
+    _allPosts =
+        _allPosts.where((item) => item.id != post.id).toList(growable: false);
     notifyListeners();
   }
 

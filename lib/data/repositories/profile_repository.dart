@@ -27,6 +27,7 @@ class ProfileRepository {
     required String userId,
     required String displayName,
     required String campusTag,
+    String bio = '',
     String? username,
     Uint8List? avatarBytes,
     String? avatarFileName,
@@ -48,6 +49,7 @@ class ProfileRepository {
       userId: userId,
       displayName: displayName,
       campusTag: campusTag,
+      bio: bio,
       username: username,
       avatarUrl: avatarUrl,
     );

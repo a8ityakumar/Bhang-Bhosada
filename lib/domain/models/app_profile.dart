@@ -9,6 +9,7 @@ class AppProfile {
     required this.displayName,
     this.username,
     this.campusTag = '',
+    this.bio = '',
     this.avatarUrl,
   });
 
@@ -23,6 +24,9 @@ class AppProfile {
 
   /// An optional college, major, or community label.
   final String campusTag;
+
+  /// A short optional profile bio.
+  final String bio;
 
   /// An optional public avatar image URL.
   final String? avatarUrl;
@@ -41,6 +45,7 @@ class AppProfile {
     String? displayName,
     String? username,
     String? campusTag,
+    String? bio,
     String? avatarUrl,
   }) {
     return AppProfile(
@@ -48,6 +53,7 @@ class AppProfile {
       displayName: displayName ?? this.displayName,
       username: username ?? this.username,
       campusTag: campusTag ?? this.campusTag,
+      bio: bio ?? this.bio,
       avatarUrl: avatarUrl ?? this.avatarUrl,
     );
   }

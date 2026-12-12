@@ -73,3 +73,6 @@ migrate_working_dir/
 
 # Environment secrets
 .env
+
+# Local downloaded release binaries
+releases/

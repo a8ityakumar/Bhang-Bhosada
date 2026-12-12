@@ -9,22 +9,39 @@ import '../view_models/composer_view_model.dart';
 /// Minimal modal sheet for composing text posts and uploading any file.
 class ComposerSheet extends StatefulWidget {
   /// Creates a [ComposerSheet].
-  const ComposerSheet({super.key, required this.feedRepository});
+  const ComposerSheet({
+    super.key,
+    required this.feedRepository,
+    this.initialPickAnyFile = false,
+    this.initialPickPhoto = false,
+  });
 
   /// Repository used to upload files and insert posts.
   final FeedRepository feedRepository;
+
+  /// Whether to immediately launch the universal file picker on open.
+  final bool initialPickAnyFile;
+
+  /// Whether to immediately launch the photo picker on open.
+  final bool initialPickPhoto;
 
   /// Presents [ComposerSheet] and returns the created [Post], if published.
   static Future<Post?> show(
     BuildContext context, {
     required FeedRepository feedRepository,
+    bool initialPickAnyFile = false,
+    bool initialPickPhoto = false,
   }) {
     return showModalBottomSheet<Post>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (_) => ComposerSheet(feedRepository: feedRepository),
+      builder: (_) => ComposerSheet(
+        feedRepository: feedRepository,
+        initialPickAnyFile: initialPickAnyFile,
+        initialPickPhoto: initialPickPhoto,
+      ),
     );
   }
 
@@ -40,6 +57,15 @@ class _ComposerSheetState extends State<ComposerSheet> {
   void initState() {
     super.initState();
     _viewModel = ComposerViewModel(feedRepository: widget.feedRepository);
+    if (widget.initialPickPhoto) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _viewModel.pickImageFromGallery();
+      });
+    } else if (widget.initialPickAnyFile) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _viewModel.pickAnyFile();
+      });
+    }
   }
 
   @override
@@ -90,7 +116,8 @@ class _ComposerSheetState extends State<ComposerSheet> {
                       controller: _captionController,
                       minLines: 3,
                       maxLines: 7,
-                      autofocus: true,
+                      autofocus: !widget.initialPickPhoto &&
+                          !widget.initialPickAnyFile,
                       decoration: const InputDecoration(
                         labelText: 'Post caption',
                         hintText:
@@ -164,6 +191,13 @@ class _ComposerSheetState extends State<ComposerSheet> {
                               : _viewModel.pickImageFromGallery,
                           icon: const Icon(Icons.image_outlined, size: 18),
                           label: const Text('Photo'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _viewModel.isUploading
+                              ? null
+                              : _viewModel.pickVideoFromGallery,
+                          icon: const Icon(Icons.videocam_outlined, size: 18),
+                          label: const Text('Video'),
                         ),
                         OutlinedButton.icon(
                           onPressed: _viewModel.isUploading

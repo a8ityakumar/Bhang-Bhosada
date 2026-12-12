@@ -41,7 +41,7 @@ class PendingAttachment {
   }
 }
 
-/// ViewModel handling file selection and post creation.
+/// ViewModel handling photo, video, and universal file selection and upload.
 class ComposerViewModel extends ChangeNotifier {
   /// Creates a [ComposerViewModel].
   ComposerViewModel({required FeedRepository feedRepository})
@@ -83,6 +83,27 @@ class ComposerViewModel extends ChangeNotifier {
       );
     } catch (_) {
       _errorMessage = 'Could not access photo library.';
+      notifyListeners();
+    }
+  }
+
+  /// Opens the gallery picker for video selection.
+  Future<void> pickVideoFromGallery() async {
+    _errorMessage = null;
+    try {
+      final picked = await _imagePicker.pickVideo(
+        source: ImageSource.gallery,
+      );
+      if (picked == null) return;
+
+      final bytes = await picked.readAsBytes();
+      _setAttachment(
+        fileName: p.basename(picked.name),
+        bytes: bytes,
+        explicitMime: picked.mimeType ?? 'video/mp4',
+      );
+    } catch (_) {
+      _errorMessage = 'Could not access video library.';
       notifyListeners();
     }
   }
@@ -150,12 +171,14 @@ class ComposerViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      return await _feedRepository.createPost(
+      final created = await _feedRepository.createPost(
         caption: trimmed,
         fileBytes: _attachment?.bytes,
         fileName: _attachment?.fileName,
         explicitMimeType: _attachment?.mimeType,
       );
+      _attachment = null;
+      return created;
     } on StorageException catch (error) {
       _errorMessage = error.message;
       return null;

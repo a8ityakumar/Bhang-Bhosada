@@ -7,7 +7,7 @@ import 'data/repositories/feed_repository.dart';
 import 'data/repositories/profile_repository.dart';
 import 'data/services/supabase_service.dart';
 import 'ui/core/theme/app_theme.dart';
-import 'ui/features/feed/views/feed_page.dart';
+import 'ui/features/home/views/home_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,7 +31,7 @@ Future<void> main() async {
   );
 }
 
-/// Root widget configuring the minimal light/dark themes and initial feed route.
+/// Root widget configuring the minimal light/dark themes and [HomeShell].
 class OpenCampusApp extends StatelessWidget {
   /// Creates an [OpenCampusApp].
   const OpenCampusApp({
@@ -47,7 +47,7 @@ class OpenCampusApp extends StatelessWidget {
   /// Repository handling profile reads and updates.
   final ProfileRepository profileRepository;
 
-  /// Repository handling posts, universal uploads, likes, and comments.
+  /// Repository handling posts, universal uploads, likes, bookmarks, and comments.
   final FeedRepository feedRepository;
 
   @override
@@ -58,10 +58,10 @@ class OpenCampusApp extends StatelessWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system,
-      home: FeedPage(
-        feedRepository: feedRepository,
+      home: HomeShell(
         authRepository: authRepository,
         profileRepository: profileRepository,
+        feedRepository: feedRepository,
       ),
     );
   }

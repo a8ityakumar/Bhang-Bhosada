@@ -8,6 +8,7 @@ class ProfileApiModel {
     required this.displayName,
     this.username,
     required this.campusTag,
+    this.bio = '',
     this.avatarUrl,
   });
 
@@ -18,6 +19,7 @@ class ProfileApiModel {
       displayName: (json['display_name'] as String?) ?? '',
       username: json['username'] as String?,
       campusTag: (json['campus_tag'] as String?) ?? '',
+      bio: (json['bio'] as String?) ?? '',
       avatarUrl: json['avatar_url'] as String?,
     );
   }
@@ -34,6 +36,9 @@ class ProfileApiModel {
   /// Optional college or community label.
   final String campusTag;
 
+  /// Short profile bio.
+  final String bio;
+
   /// Optional avatar image URL.
   final String? avatarUrl;
 
@@ -44,6 +49,7 @@ class ProfileApiModel {
       displayName: displayName,
       username: username,
       campusTag: campusTag,
+      bio: bio,
       avatarUrl: avatarUrl,
     );
   }

@@ -11,6 +11,23 @@ class SupabaseService {
 
   final SupabaseClient _client;
 
+  static const String _postSelect = '''
+    id,
+    author_id,
+    caption,
+    media_url,
+    storage_path,
+    media_kind,
+    file_name,
+    file_size_bytes,
+    mime_type,
+    created_at,
+    profiles!posts_author_id_fkey(id, username, display_name, campus_tag, bio, avatar_url),
+    post_likes(user_id),
+    post_bookmarks(user_id),
+    comments(count)
+  ''';
+
   /// Returns the currently authenticated user, or `null` when signed out.
   User? get currentUser => _client.auth.currentUser;
 
@@ -61,7 +78,7 @@ class SupabaseService {
   Future<Map<String, dynamic>?> fetchProfile(String userId) {
     return _client
         .from('profiles')
-        .select('id, username, display_name, campus_tag, avatar_url')
+        .select('id, username, display_name, campus_tag, bio, avatar_url')
         .eq('id', userId)
         .maybeSingle();
   }
@@ -71,6 +88,7 @@ class SupabaseService {
     required String userId,
     required String displayName,
     required String campusTag,
+    String bio = '',
     String? username,
     String? avatarUrl,
   }) {
@@ -78,6 +96,7 @@ class SupabaseService {
       'id': userId,
       'display_name': displayName.trim(),
       'campus_tag': campusTag.trim(),
+      'bio': bio.trim(),
       'username': (username == null || username.trim().isEmpty)
           ? null
           : username.trim().toLowerCase(),
@@ -90,36 +109,44 @@ class SupabaseService {
     return _client
         .from('profiles')
         .upsert(payload)
-        .select('id, username, display_name, campus_tag, avatar_url')
+        .select('id, username, display_name, campus_tag, bio, avatar_url')
         .single();
   }
 
-  /// Queries recent posts with embedded author profiles, likes, and comment counts.
+  /// Queries recent posts with embedded author profiles, likes, bookmarks, and comment counts.
   Future<List<Map<String, dynamic>>> fetchPosts({
     String? mediaKindFilter,
-    int limit = 50,
+    String? authorIdFilter,
+    int limit = 60,
   }) {
-    var query = _client.from('posts').select('''
-          id,
-          author_id,
-          caption,
-          media_url,
-          storage_path,
-          media_kind,
-          file_name,
-          file_size_bytes,
-          mime_type,
-          created_at,
-          profiles!posts_author_id_fkey(id, username, display_name, campus_tag, avatar_url),
-          post_likes(user_id),
-          comments(count)
-        ''');
+    var query = _client.from('posts').select(_postSelect);
 
     if (mediaKindFilter != null && mediaKindFilter.isNotEmpty) {
       query = query.eq('media_kind', mediaKindFilter);
     }
+    if (authorIdFilter != null && authorIdFilter.isNotEmpty) {
+      query = query.eq('author_id', authorIdFilter);
+    }
 
     return query.order('created_at', ascending: false).limit(limit);
+  }
+
+  /// Queries posts bookmarked by [userId].
+  Future<List<Map<String, dynamic>>> fetchBookmarkedPosts(String userId) async {
+    final rows = await _client
+        .from('post_bookmarks')
+        .select('post_id, posts!post_bookmarks_post_id_fkey($_postSelect)')
+        .eq('user_id', userId)
+        .order('created_at', ascending: false);
+
+    final posts = <Map<String, dynamic>>[];
+    for (final row in rows) {
+      final postJson = row['posts'];
+      if (postJson is Map<String, dynamic>) {
+        posts.add(postJson);
+      }
+    }
+    return posts;
   }
 
   /// Uploads raw [bytes] to [storagePath] in the universal uploads bucket and returns the public URL.
@@ -171,21 +198,7 @@ class SupabaseService {
           'file_size_bytes': fileSizeBytes,
           'mime_type': mimeType,
         })
-        .select('''
-          id,
-          author_id,
-          caption,
-          media_url,
-          storage_path,
-          media_kind,
-          file_name,
-          file_size_bytes,
-          mime_type,
-          created_at,
-          profiles!posts_author_id_fkey(id, username, display_name, campus_tag, avatar_url),
-          post_likes(user_id),
-          comments(count)
-        ''')
+        .select(_postSelect)
         .single();
   }
 
@@ -211,6 +224,26 @@ class SupabaseService {
         .eq('user_id', userId);
   }
 
+  /// Inserts a bookmark row for [postId] and [userId].
+  Future<void> bookmarkPost({required String postId, required String userId}) {
+    return _client.from('post_bookmarks').insert({
+      'post_id': postId,
+      'user_id': userId,
+    });
+  }
+
+  /// Deletes a bookmark row for [postId] and [userId].
+  Future<void> unbookmarkPost({
+    required String postId,
+    required String userId,
+  }) {
+    return _client
+        .from('post_bookmarks')
+        .delete()
+        .eq('post_id', postId)
+        .eq('user_id', userId);
+  }
+
   /// Fetches comments for [postId] ordered oldest-first.
   Future<List<Map<String, dynamic>>> fetchComments(String postId) {
     return _client
@@ -221,7 +254,7 @@ class SupabaseService {
           author_id,
           body,
           created_at,
-          profiles!comments_author_id_fkey(id, username, display_name, campus_tag, avatar_url)
+          profiles!comments_author_id_fkey(id, username, display_name, campus_tag, bio, avatar_url)
         ''')
         .eq('post_id', postId)
         .order('created_at', ascending: true);
@@ -246,7 +279,7 @@ class SupabaseService {
           author_id,
           body,
           created_at,
-          profiles!comments_author_id_fkey(id, username, display_name, campus_tag, avatar_url)
+          profiles!comments_author_id_fkey(id, username, display_name, campus_tag, bio, avatar_url)
         ''')
         .single();
   }

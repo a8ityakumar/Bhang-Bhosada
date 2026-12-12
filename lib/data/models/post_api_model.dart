@@ -19,6 +19,7 @@ class PostApiModel {
     this.fileSizeBytes,
     this.mimeType,
     this.likeUserIds = const <String>[],
+    this.bookmarkUserIds = const <String>[],
     this.commentCount = 0,
   });
 
@@ -26,6 +27,7 @@ class PostApiModel {
   factory PostApiModel.fromJson(Map<String, dynamic> json) {
     final profileJson = json['profiles'];
     final likesRaw = json['post_likes'];
+    final bookmarksRaw = json['post_bookmarks'];
     final commentsRaw = json['comments'];
 
     var parsedCommentCount = 0;
@@ -45,6 +47,15 @@ class PostApiModel {
       }
     }
 
+    final bookmarkIds = <String>[];
+    if (bookmarksRaw is List) {
+      for (final item in bookmarksRaw) {
+        if (item is Map<String, dynamic> && item['user_id'] is String) {
+          bookmarkIds.add(item['user_id'] as String);
+        }
+      }
+    }
+
     return PostApiModel(
       id: json['id'] as String,
       authorId: json['author_id'] as String,
@@ -60,6 +71,7 @@ class PostApiModel {
       fileSizeBytes: (json['file_size_bytes'] as num?)?.toInt(),
       mimeType: json['mime_type'] as String?,
       likeUserIds: likeIds,
+      bookmarkUserIds: bookmarkIds,
       commentCount: parsedCommentCount,
     );
   }
@@ -100,6 +112,9 @@ class PostApiModel {
   /// User IDs that liked this post.
   final List<String> likeUserIds;
 
+  /// User IDs that bookmarked this post (scoped to the viewer by RLS).
+  final List<String> bookmarkUserIds;
+
   /// Total comment count.
   final int commentCount;
 
@@ -127,6 +142,8 @@ class PostApiModel {
       commentCount: commentCount,
       isLikedByMe:
           currentUserId != null && likeUserIds.contains(currentUserId),
+      isBookmarkedByMe:
+          currentUserId != null && bookmarkUserIds.contains(currentUserId),
     );
   }
 }

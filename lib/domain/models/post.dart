@@ -22,6 +22,7 @@ class Post {
     this.likeCount = 0,
     this.commentCount = 0,
     this.isLikedByMe = false,
+    this.isBookmarkedByMe = false,
   });
 
   /// The unique post identifier.
@@ -66,6 +67,9 @@ class Post {
   /// Whether the currently signed-in user has liked this post.
   final bool isLikedByMe;
 
+  /// Whether the currently signed-in user has saved this post.
+  final bool isBookmarkedByMe;
+
   /// Whether this post includes a file or media attachment.
   bool get hasAttachment => mediaUrl != null && mediaUrl!.isNotEmpty;
 
@@ -74,6 +78,7 @@ class Post {
     int? likeCount,
     int? commentCount,
     bool? isLikedByMe,
+    bool? isBookmarkedByMe,
   }) {
     return Post(
       id: id,
@@ -90,6 +95,7 @@ class Post {
       likeCount: likeCount ?? this.likeCount,
       commentCount: commentCount ?? this.commentCount,
       isLikedByMe: isLikedByMe ?? this.isLikedByMe,
+      isBookmarkedByMe: isBookmarkedByMe ?? this.isBookmarkedByMe,
     );
   }
 

@@ -11,7 +11,7 @@ import '../models/comment_api_model.dart';
 import '../models/post_api_model.dart';
 import '../services/supabase_service.dart';
 
-/// Repository handling feed retrieval, universal file uploads, likes, and comments.
+/// Repository handling feed retrieval, universal file uploads, likes, bookmarks, and comments.
 class FeedRepository {
   /// Creates a [FeedRepository].
   FeedRepository({required SupabaseService supabaseService})
@@ -19,16 +19,31 @@ class FeedRepository {
 
   final SupabaseService _service;
 
-  /// Fetches recent feed posts, optionally filtered by [mediaKind].
-  Future<List<Post>> getPosts({MediaKind? mediaKind}) async {
+  /// Fetches recent feed posts, optionally filtered by [mediaKind] or [authorId].
+  Future<List<Post>> getPosts({MediaKind? mediaKind, String? authorId}) async {
     final rows = await _service.fetchPosts(
       mediaKindFilter: mediaKind?.dbValue,
+      authorIdFilter: authorId,
     );
     final currentUserId = _service.currentUser?.id;
     return rows
-        .map((row) => PostApiModel.fromJson(row).toDomain(
-              currentUserId: currentUserId,
-            ))
+        .map(
+          (row) => PostApiModel.fromJson(row).toDomain(
+            currentUserId: currentUserId,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  /// Fetches posts bookmarked by the currently signed-in user.
+  Future<List<Post>> getBookmarkedPosts() async {
+    final user = _service.currentUser;
+    if (user == null) return const <Post>[];
+    final rows = await _service.fetchBookmarkedPosts(user.id);
+    return rows
+        .map(
+          (row) => PostApiModel.fromJson(row).toDomain(currentUserId: user.id),
+        )
         .toList(growable: false);
   }
 
@@ -91,7 +106,7 @@ class FeedRepository {
     }
   }
 
-  /// Toggles like status for [post] on behalf of the current user.
+  /// Toggles like status for [postId] on behalf of the current user.
   Future<void> setLiked({
     required String postId,
     required bool shouldLike,
@@ -104,6 +119,22 @@ class FeedRepository {
       await _service.likePost(postId: postId, userId: user.id);
     } else {
       await _service.unlikePost(postId: postId, userId: user.id);
+    }
+  }
+
+  /// Toggles bookmark status for [postId] on behalf of the current user.
+  Future<void> setBookmarked({
+    required String postId,
+    required bool shouldBookmark,
+  }) async {
+    final user = _service.currentUser;
+    if (user == null) {
+      throw const AuthException('Please sign in to save posts.');
+    }
+    if (shouldBookmark) {
+      await _service.bookmarkPost(postId: postId, userId: user.id);
+    } else {
+      await _service.unbookmarkPost(postId: postId, userId: user.id);
     }
   }
 

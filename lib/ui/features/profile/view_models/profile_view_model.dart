@@ -4,23 +4,30 @@ import 'package:path/path.dart' as p;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../data/repositories/auth_repository.dart';
+import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/app_profile.dart';
+import '../../../../domain/models/post.dart';
 
-/// ViewModel managing the signed-in user's profile editing and sign-out flow.
+/// ViewModel managing a member's profile, authored posts, and saved bookmarks.
 class ProfileViewModel extends ChangeNotifier {
   /// Creates a [ProfileViewModel].
   ProfileViewModel({
     required AuthRepository authRepository,
     required ProfileRepository profileRepository,
+    required FeedRepository feedRepository,
   })  : _authRepository = authRepository,
-        _profileRepository = profileRepository;
+        _profileRepository = profileRepository,
+        _feedRepository = feedRepository;
 
   final AuthRepository _authRepository;
   final ProfileRepository _profileRepository;
+  final FeedRepository _feedRepository;
   final ImagePicker _imagePicker = ImagePicker();
 
   AppProfile? _profile;
+  List<Post> _myPosts = const <Post>[];
+  List<Post> _savedPosts = const <Post>[];
   Uint8List? _pendingAvatarBytes;
   String? _pendingAvatarFileName;
   bool _isLoading = true;
@@ -30,6 +37,12 @@ class ProfileViewModel extends ChangeNotifier {
 
   /// Loaded user profile.
   AppProfile? get profile => _profile;
+
+  /// Posts authored by the signed-in user.
+  List<Post> get myPosts => _myPosts;
+
+  /// Posts saved/bookmarked by the signed-in user.
+  List<Post> get savedPosts => _savedPosts;
 
   /// Newly selected avatar bytes awaiting upload.
   Uint8List? get pendingAvatarBytes => _pendingAvatarBytes;
@@ -46,13 +59,19 @@ class ProfileViewModel extends ChangeNotifier {
   /// Latest confirmation message, if any.
   String? get successMessage => _successMessage;
 
+  /// Whether a user session is active.
+  bool get isSignedIn => _authRepository.isSignedIn;
+
   /// Signed-in user email address, if available.
   String? get email => _authRepository.currentUser?.email;
 
-  /// Loads the current user's profile from Supabase.
+  /// Loads the current user's profile, uploads, and saved posts.
   Future<void> load() async {
     final user = _authRepository.currentUser;
     if (user == null) {
+      _profile = null;
+      _myPosts = const <Post>[];
+      _savedPosts = const <Post>[];
       _isLoading = false;
       notifyListeners();
       return;
@@ -63,11 +82,19 @@ class ProfileViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _profile = await _profileRepository.getProfile(user.id) ??
+      final results = await Future.wait<dynamic>(<Future<dynamic>>[
+        _profileRepository.getProfile(user.id),
+        _feedRepository.getPosts(authorId: user.id),
+        _feedRepository.getBookmarkedPosts(),
+      ]);
+
+      _profile = (results[0] as AppProfile?) ??
           AppProfile(
             id: user.id,
             displayName: user.email?.split('@').first ?? 'Member',
           );
+      _myPosts = results[1] as List<Post>;
+      _savedPosts = results[2] as List<Post>;
     } catch (_) {
       _errorMessage = 'Could not load profile.';
     } finally {
@@ -92,14 +119,15 @@ class ProfileViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Persists updated profile fields to Supabase.
-  Future<void> save({
+  /// Persists updated profile fields to Supabase and returns `true` on success.
+  Future<bool> save({
     required String displayName,
     required String campusTag,
     required String username,
+    required String bio,
   }) async {
     final user = _authRepository.currentUser;
-    if (user == null) return;
+    if (user == null) return false;
 
     _isSaving = true;
     _errorMessage = null;
@@ -111,6 +139,7 @@ class ProfileViewModel extends ChangeNotifier {
         userId: user.id,
         displayName: displayName,
         campusTag: campusTag,
+        bio: bio,
         username: username,
         avatarBytes: _pendingAvatarBytes,
         avatarFileName: _pendingAvatarFileName,
@@ -118,12 +147,16 @@ class ProfileViewModel extends ChangeNotifier {
       _pendingAvatarBytes = null;
       _pendingAvatarFileName = null;
       _successMessage = 'Profile saved.';
+      return true;
     } on PostgrestException catch (error) {
       _errorMessage = error.message;
+      return false;
     } on StorageException catch (error) {
       _errorMessage = error.message;
+      return false;
     } catch (_) {
       _errorMessage = 'Failed to save profile.';
+      return false;
     } finally {
       _isSaving = false;
       notifyListeners();
@@ -131,5 +164,8 @@ class ProfileViewModel extends ChangeNotifier {
   }
 
   /// Signs out the current user.
-  Future<void> signOut() => _authRepository.signOut();
+  Future<void> signOut() async {
+    await _authRepository.signOut();
+    await load();
+  }
 }

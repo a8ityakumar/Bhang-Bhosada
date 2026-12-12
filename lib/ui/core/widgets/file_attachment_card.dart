@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 
 import '../../../domain/models/media_kind.dart';
 
-/// Minimalist attachment card for non-image files (videos, PDFs, audio, archives).
+/// Minimalist attachment card for videos, audio, PDFs, notes, and any file.
 class FileAttachmentCard extends StatelessWidget {
   /// Creates a [FileAttachmentCard].
   const FileAttachmentCard({
@@ -18,13 +19,13 @@ class FileAttachmentCard extends StatelessWidget {
   /// Original filename displayed on the card.
   final String fileName;
 
-  /// Category used to pick an appropriate icon and label.
+  /// Category used to tailor the preview styling and icon.
   final MediaKind mediaKind;
 
   /// Formatted file size, such as `2.4 MB`.
   final String? fileSizeLabel;
 
-  /// Optional MIME type badge text.
+  /// Optional MIME type string.
   final String? mimeType;
 
   /// Callback invoked when the user taps to open or download the file.
@@ -36,9 +37,9 @@ class FileAttachmentCard extends StatelessWidget {
   IconData _iconForKind(MediaKind kind) {
     switch (kind) {
       case MediaKind.video:
-        return Icons.play_circle_outline_rounded;
+        return Icons.play_arrow_rounded;
       case MediaKind.audio:
-        return Icons.audiotrack_rounded;
+        return Icons.graphic_eq_rounded;
       case MediaKind.document:
         return Icons.description_outlined;
       case MediaKind.image:
@@ -49,25 +50,36 @@ class FileAttachmentCard extends StatelessWidget {
     }
   }
 
+  String _extensionBadge() {
+    final ext = p.extension(fileName).replaceFirst('.', '').trim().toUpperCase();
+    if (ext.isNotEmpty && ext.length <= 5) return ext;
+    return mediaKind.label.toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final extBadge = _extensionBadge();
     final metaParts = <String>[
-      mediaKind.label,
+      extBadge,
       if (fileSizeLabel != null) fileSizeLabel!,
     ];
 
+    if (mediaKind == MediaKind.video && trailing == null) {
+      return _buildVideoBanner(theme, metaParts);
+    }
+
     final cardContent = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       child: Row(
         children: [
           ExcludeSemantics(
             child: Container(
-              width: 40,
-              height: 40,
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
                 color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(_iconForKind(mediaKind), size: 22),
             ),
@@ -87,7 +99,7 @@ class FileAttachmentCard extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Text(
                     metaParts.join(' • '),
                     maxLines: 2,
@@ -103,10 +115,30 @@ class FileAttachmentCard extends StatelessWidget {
           if (trailing != null)
             trailing!
           else if (onTap != null)
-            const ExcludeSemantics(
-              child: Padding(
-                padding: EdgeInsets.only(left: 8),
-                child: Icon(Icons.open_in_new_rounded, size: 18),
+            ExcludeSemantics(
+              child: Container(
+                margin: const EdgeInsets.only(left: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Open',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.arrow_outward_rounded, size: 14),
+                  ],
+                ),
               ),
             ),
         ],
@@ -116,14 +148,14 @@ class FileAttachmentCard extends StatelessWidget {
     final material = Material(
       color: theme.colorScheme.surfaceContainerLowest,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: theme.colorScheme.outlineVariant),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           child: cardContent,
         ),
       ),
@@ -138,5 +170,68 @@ class FileAttachmentCard extends StatelessWidget {
       );
     }
     return material;
+  }
+
+  Widget _buildVideoBanner(ThemeData theme, List<String> metaParts) {
+    final isDark = theme.brightness == Brightness.dark;
+    final bannerBg = isDark ? const Color(0xFF1D202B) : const Color(0xFF181A22);
+
+    return Semantics(
+      button: true,
+      excludeSemantics: true,
+      label: 'Play video $fileName, ${metaParts.join(', ')}',
+      child: Material(
+        color: bannerBg,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.play_arrow_rounded,
+                    color: Colors.white,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        fileName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${metaParts.join(' • ')} • Tap to play',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white70,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

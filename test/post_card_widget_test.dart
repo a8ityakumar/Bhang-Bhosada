@@ -15,6 +15,9 @@ void main() {
       var likeTapped = false;
       var commentTapped = false;
       var attachmentTapped = false;
+      var bookmarkTapped = false;
+      var shareTapped = false;
+      var authorTapped = false;
 
       final post = Post(
         id: 'post-1',
@@ -42,8 +45,11 @@ void main() {
             body: PostCard(
               post: post,
               isOwner: true,
+              onAuthorTap: () => authorTapped = true,
               onToggleLike: () => likeTapped = true,
               onOpenComments: () => commentTapped = true,
+              onToggleBookmark: () => bookmarkTapped = true,
+              onShare: () => shareTapped = true,
               onOpenAttachment: () => attachmentTapped = true,
               onDelete: () {},
             ),
@@ -66,6 +72,10 @@ void main() {
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(textContrastGuideline));
 
+      await tester.tap(find.text('Priya'));
+      await tester.pump();
+      expect(authorTapped, isTrue);
+
       await tester.tap(find.text('lecture4.pdf'));
       await tester.pump();
       expect(attachmentTapped, isTrue);
@@ -77,6 +87,14 @@ void main() {
       await tester.tap(find.byIcon(Icons.chat_bubble_outline_rounded));
       await tester.pump();
       expect(commentTapped, isTrue);
+
+      await tester.tap(find.byIcon(Icons.bookmark_border_rounded));
+      await tester.pump();
+      expect(bookmarkTapped, isTrue);
+
+      await tester.tap(find.byIcon(Icons.ios_share_rounded));
+      await tester.pump();
+      expect(shareTapped, isTrue);
     } finally {
       handle.dispose();
     }
