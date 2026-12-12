@@ -578,7 +578,7 @@ class MediaMosaicGrid extends StatelessWidget {
                 : _FileMosaicBody(
                     icon: _iconFor(post.mediaKind),
                     title: title,
-                    subtitle: post.formattedFileSize.isNotEmpty
+                    subtitle: (post.formattedFileSize ?? '').isNotEmpty
                         ? '${post.mediaKind.label} • ${post.formattedFileSize}'
                         : post.mediaKind.label,
                     badgeBg: badgeBg,
