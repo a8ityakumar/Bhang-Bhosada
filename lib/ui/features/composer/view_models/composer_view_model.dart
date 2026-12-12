@@ -91,19 +91,10 @@ class ComposerViewModel extends ChangeNotifier {
   Future<void> pickAnyFile() async {
     _errorMessage = null;
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.any,
-        withData: true,
-      );
-      if (result == null || result.files.isEmpty) return;
+      final file = await FilePicker.pickFile(type: FileType.any);
+      if (file == null) return;
 
-      final file = result.files.single;
-      final bytes = file.bytes;
-      if (bytes == null) {
-        _errorMessage = 'Selected file could not be read into memory.';
-        notifyListeners();
-        return;
-      }
+      final bytes = await file.readAsBytes();
       _setAttachment(fileName: file.name, bytes: bytes);
     } catch (_) {
       _errorMessage = 'Could not open file picker.';
