@@ -5,7 +5,7 @@ import 'package:open_campus/ui/core/widgets/floating_pill_dock.dart';
 
 void main() {
   testWidgets(
-      'FloatingPillDock supports 4 tabs with unread badge at 360px width, expands quick tray, and passes a11y checks',
+      'FloatingPillDock switches between pill tabs and trailing Search circle at 360px width, and passes a11y checks',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(360, 760);
     tester.view.devicePixelRatio = 1.0;
@@ -14,19 +14,12 @@ void main() {
     final handle = tester.ensureSemantics();
     try {
       var selected = 0;
-      var quickOpen = false;
-      DockQuickAction? lastAction;
 
       const destinations = <DockDestination>[
         DockDestination(
           label: 'Home',
           icon: Icons.home_outlined,
           selectedIcon: Icons.home_rounded,
-        ),
-        DockDestination(
-          label: 'Search',
-          icon: Icons.search_rounded,
-          selectedIcon: Icons.search_rounded,
         ),
         DockDestination(
           label: 'Chats',
@@ -50,13 +43,13 @@ void main() {
                 body: const SizedBox.expand(),
                 bottomNavigationBar: FloatingPillDock(
                   destinations: destinations,
+                  trailingDestination: const DockDestination(
+                    label: 'Search',
+                    icon: Icons.search_rounded,
+                    selectedIcon: Icons.search_rounded,
+                  ),
                   selectedIndex: selected,
                   onSelect: (index) => setState(() => selected = index),
-                  quickMenuOpen: quickOpen,
-                  onToggleQuickMenu: () =>
-                      setState(() => quickOpen = !quickOpen),
-                  onQuickAction: (action) =>
-                      setState(() => lastAction = action),
                 ),
               );
             },
@@ -65,8 +58,8 @@ void main() {
       );
 
       expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Search'), findsNothing);
       expect(find.text('Chats'), findsNothing);
+      expect(find.text('Space'), findsNothing);
       expect(find.text('3'), findsOneWidget);
 
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
@@ -76,23 +69,15 @@ void main() {
 
       await tester.tap(find.byIcon(Icons.chat_bubble_outline_rounded));
       await tester.pumpAndSettle();
-      expect(selected, 2);
+      expect(selected, 1);
       expect(find.text('Chats'), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.add_rounded));
+      await tester.tap(find.byIcon(Icons.search_rounded));
       await tester.pumpAndSettle();
-      expect(quickOpen, isTrue);
-      expect(find.text('Note'), findsOneWidget);
-      expect(find.text('Photo'), findsOneWidget);
-      expect(find.text('Video'), findsOneWidget);
-      expect(find.text('Any File'), findsOneWidget);
+      expect(selected, 3);
 
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(textContrastGuideline));
-
-      await tester.tap(find.text('Any File'));
-      await tester.pumpAndSettle();
-      expect(lastAction, DockQuickAction.file);
     } finally {
       handle.dispose();
     }

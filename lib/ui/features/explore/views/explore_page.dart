@@ -148,6 +148,7 @@ class _ExplorePageState extends State<ExplorePage> {
         final results = widget.viewModel.posts;
         final hasActiveFilters = widget.viewModel.selectedFilter != null ||
             widget.viewModel.selectedCampusTag != null ||
+            widget.viewModel.followingOnly ||
             widget.viewModel.searchQuery.trim().isNotEmpty;
 
         return Scaffold(
@@ -214,6 +215,31 @@ class _ExplorePageState extends State<ExplorePage> {
                                     : null,
                           ),
                         ),
+                      ),
+                      const SizedBox(height: 18),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          LiquidPillChip(
+                            icon: Icons.public_rounded,
+                            label: 'For You',
+                            selected: !widget.viewModel.followingOnly,
+                            onTap: () => widget.viewModel.setFollowingOnly(false),
+                          ),
+                          LiquidPillChip(
+                            icon: Icons.people_outline_rounded,
+                            label: 'Following',
+                            selected: widget.viewModel.followingOnly,
+                            onTap: () async {
+                              if (!widget.viewModel.isSignedIn &&
+                                  !await widget.onEnsureSignedIn()) {
+                                return;
+                              }
+                              widget.viewModel.setFollowingOnly(true);
+                            },
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 18),
                       Semantics(

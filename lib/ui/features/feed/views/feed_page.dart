@@ -4,7 +4,6 @@ import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/chat_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
-import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/liquid_glass.dart';
@@ -24,8 +23,6 @@ class FeedPage extends StatelessWidget {
     required this.feedRepository,
     required this.authRepository,
     required this.onEnsureSignedIn,
-    required this.onOpenExplore,
-    required this.onOpenProfileTab,
     this.profileRepository,
     this.chatRepository,
   });
@@ -42,30 +39,16 @@ class FeedPage extends StatelessWidget {
   /// Ensures a session exists before protected interactions.
   final Future<bool> Function() onEnsureSignedIn;
 
-  /// Navigates to the Explore tab.
-  final VoidCallback onOpenExplore;
-
-  /// Navigates to the Profile tab.
-  final VoidCallback onOpenProfileTab;
-
   /// Optional repository forwarded to author profile screens for follow actions.
   final ProfileRepository? profileRepository;
 
   /// Optional repository forwarded to author profile screens for direct chats.
   final ChatRepository? chatRepository;
 
-  static const List<MediaKind?> _filters = <MediaKind?>[
-    null,
-    MediaKind.image,
-    MediaKind.video,
-    MediaKind.document,
-    MediaKind.audio,
-    MediaKind.other,
-  ];
-
   Future<void> _openQuickComposer(
     BuildContext context, {
     bool pickPhoto = false,
+    bool pickVideo = false,
     bool pickAnyFile = false,
   }) async {
     if (!await onEnsureSignedIn() || !context.mounted) return;
@@ -73,6 +56,7 @@ class FeedPage extends StatelessWidget {
       context,
       feedRepository: feedRepository,
       initialPickPhoto: pickPhoto,
+      initialPickVideo: pickVideo,
       initialPickAnyFile: pickAnyFile,
     );
     if (created != null) {
@@ -144,7 +128,7 @@ class FeedPage extends StatelessWidget {
     return ListenableBuilder(
       listenable: viewModel,
       builder: (context, _) {
-        final posts = viewModel.posts;
+        final posts = viewModel.allPosts;
         return Scaffold(
           backgroundColor: Colors.transparent,
           extendBodyBehindAppBar: true,
@@ -183,73 +167,68 @@ class FeedPage extends StatelessWidget {
               ),
             ),
             actions: [
-              IconButton(
-                tooltip: 'Search & explore',
-                onPressed: onOpenExplore,
-                icon: const Icon(Icons.search_rounded),
-              ),
-              TextButton(
-                onPressed:
-                    viewModel.isSignedIn ? onOpenProfileTab : onEnsureSignedIn,
-                child: Text(viewModel.isSignedIn ? 'Space' : 'Sign In'),
+              if (!viewModel.isSignedIn)
+                TextButton(
+                  onPressed: onEnsureSignedIn,
+                  child: const Text('Sign In'),
+                ),
+              PopupMenuButton<String>(
+                tooltip: 'Add post or upload',
+                onSelected: (choice) {
+                  _openQuickComposer(
+                    context,
+                    pickPhoto: choice == 'photo',
+                    pickVideo: choice == 'video',
+                    pickAnyFile: choice == 'file',
+                  );
+                },
+                icon: const Icon(Icons.add_circle_outline_rounded, size: 25),
+                itemBuilder: (menuContext) => const <PopupMenuEntry<String>>[
+                  PopupMenuItem<String>(
+                    value: 'note',
+                    child: ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.edit_note_rounded),
+                      title: Text('Write Note'),
+                    ),
+                  ),
+                  PopupMenuItem<String>(
+                    value: 'photo',
+                    child: ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.image_outlined),
+                      title: Text('Upload Photo'),
+                    ),
+                  ),
+                  PopupMenuItem<String>(
+                    value: 'video',
+                    child: ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.videocam_outlined),
+                      title: Text('Upload Video'),
+                    ),
+                  ),
+                  PopupMenuItem<String>(
+                    value: 'file',
+                    child: ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.attach_file_rounded),
+                      title: Text('Upload Any File'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
           body: SafeArea(
             bottom: false,
-            child: Column(
-              children: [
-                const SizedBox(height: 6),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 4,
-                    ),
-                    child: Row(
-                      children: [
-                        LiquidPillChip(
-                          icon: Icons.public_rounded,
-                          label: 'For You',
-                          selected: !viewModel.followingOnly,
-                          onTap: () => viewModel.setFollowingOnly(false),
-                        ),
-                        const SizedBox(width: 8),
-                        LiquidPillChip(
-                          icon: Icons.people_outline_rounded,
-                          label: 'Following',
-                          selected: viewModel.followingOnly,
-                          onTap: () async {
-                            if (!viewModel.isSignedIn &&
-                                !await onEnsureSignedIn()) {
-                              return;
-                            }
-                            viewModel.setFollowingOnly(true);
-                          },
-                        ),
-                        const SizedBox(width: 10),
-                        for (var i = 0; i < _filters.length; i++) ...[
-                          if (i > 0) const SizedBox(width: 8),
-                          LiquidPillChip(
-                            label:
-                                _filters[i] == null ? 'All' : _filters[i]!.label,
-                            selected: viewModel.selectedFilter == _filters[i],
-                            onTap: () => viewModel.setFilter(_filters[i]),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: viewModel.refresh,
-                    child: _buildFeedBody(context, theme, posts),
-                  ),
-                ),
-              ],
+            child: RefreshIndicator(
+              onRefresh: viewModel.refresh,
+              child: _buildFeedBody(context, theme, posts),
             ),
           ),
         );
@@ -376,21 +355,12 @@ class FeedPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        viewModel.followingOnly
-                            ? 'Follow creators from the feed or Search to see their uploads here.'
-                            : 'Tap the composer bar above or + in the dock to upload anything.',
+                        'Tap + in the top corner or the bar above to upload anything.',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      if (viewModel.followingOnly) ...[
-                        const SizedBox(height: 14),
-                        OutlinedButton(
-                          onPressed: () => viewModel.setFollowingOnly(false),
-                          child: const Text('Switch to For You'),
-                        ),
-                      ],
                     ],
                   ),
                 ),

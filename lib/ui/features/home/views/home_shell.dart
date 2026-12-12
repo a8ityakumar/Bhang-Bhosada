@@ -9,7 +9,6 @@ import '../../../core/widgets/liquid_glass.dart';
 import '../../auth/views/auth_sheet.dart';
 import '../../chats/view_models/chats_view_model.dart';
 import '../../chats/views/chats_page.dart';
-import '../../composer/views/composer_sheet.dart';
 import '../../explore/views/explore_page.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/feed_page.dart';
@@ -47,7 +46,6 @@ class _HomeShellState extends State<HomeShell> {
   late final ChatsViewModel _chatsViewModel;
   late final PageController _pageController;
   int _selectedIndex = 0;
-  bool _quickMenuOpen = false;
 
   @override
   void initState() {
@@ -82,9 +80,6 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   void _selectTab(int index) {
-    if (_quickMenuOpen) {
-      setState(() => _quickMenuOpen = false);
-    }
     if (index == _selectedIndex) return;
     setState(() => _selectedIndex = index);
     _pageController.animateToPage(
@@ -94,37 +89,10 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Future<void> _handleQuickAction(DockQuickAction action) async {
-    setState(() => _quickMenuOpen = false);
-    if (!await _ensureSignedIn() || !mounted) return;
-
-    final created = await ComposerSheet.show(
-      context,
-      feedRepository: widget.feedRepository,
-      initialPickPhoto: action == DockQuickAction.photo,
-      initialPickVideo: action == DockQuickAction.video,
-      initialPickAnyFile: action == DockQuickAction.file,
-    );
-    if (created != null && mounted) {
-      _feedViewModel.prependPost(created);
-      _selectTab(0);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
       FeedPage(
-        viewModel: _feedViewModel,
-        feedRepository: widget.feedRepository,
-        authRepository: widget.authRepository,
-        profileRepository: widget.profileRepository,
-        chatRepository: widget.chatRepository,
-        onEnsureSignedIn: _ensureSignedIn,
-        onOpenExplore: () => _selectTab(1),
-        onOpenProfileTab: () => _selectTab(3),
-      ),
-      ExplorePage(
         viewModel: _feedViewModel,
         feedRepository: widget.feedRepository,
         authRepository: widget.authRepository,
@@ -148,6 +116,14 @@ class _HomeShellState extends State<HomeShell> {
         feedViewModel: _feedViewModel,
         chatRepository: widget.chatRepository,
       ),
+      ExplorePage(
+        viewModel: _feedViewModel,
+        feedRepository: widget.feedRepository,
+        authRepository: widget.authRepository,
+        profileRepository: widget.profileRepository,
+        chatRepository: widget.chatRepository,
+        onEnsureSignedIn: _ensureSignedIn,
+      ),
     ];
 
     return Scaffold(
@@ -158,22 +134,12 @@ class _HomeShellState extends State<HomeShell> {
             PageView(
               controller: _pageController,
               onPageChanged: (index) {
-                if (_selectedIndex != index || _quickMenuOpen) {
-                  setState(() {
-                    _selectedIndex = index;
-                    _quickMenuOpen = false;
-                  });
+                if (_selectedIndex != index) {
+                  setState(() => _selectedIndex = index);
                 }
               },
               children: pages,
             ),
-            if (_quickMenuOpen)
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onTap: () => setState(() => _quickMenuOpen = false),
-                ),
-              ),
             Positioned(
               left: 0,
               right: 0,
@@ -186,11 +152,6 @@ class _HomeShellState extends State<HomeShell> {
                       label: 'Home',
                       icon: Icons.home_outlined,
                       selectedIcon: Icons.home_rounded,
-                    ),
-                    const DockDestination(
-                      label: 'Search',
-                      icon: Icons.search_rounded,
-                      selectedIcon: Icons.search_rounded,
                     ),
                     DockDestination(
                       label: 'Chats',
@@ -206,13 +167,13 @@ class _HomeShellState extends State<HomeShell> {
                   ];
                   return FloatingPillDock(
                     destinations: destinations,
+                    trailingDestination: const DockDestination(
+                      label: 'Search',
+                      icon: Icons.search_rounded,
+                      selectedIcon: Icons.search_rounded,
+                    ),
                     selectedIndex: _selectedIndex,
                     onSelect: _selectTab,
-                    quickMenuOpen: _quickMenuOpen,
-                    onToggleQuickMenu: () {
-                      setState(() => _quickMenuOpen = !_quickMenuOpen);
-                    },
-                    onQuickAction: _handleQuickAction,
                   );
                 },
               ),
