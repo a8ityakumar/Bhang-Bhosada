@@ -9,7 +9,7 @@ import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/post.dart';
 
-/// ViewModel managing a member's profile, authored posts, and saved bookmarks.
+/// ViewModel managing a member's Instagram-style profile, follow stats, uploads, and saved bookmarks.
 class ProfileViewModel extends ChangeNotifier {
   /// Creates a [ProfileViewModel].
   ProfileViewModel({
@@ -28,6 +28,8 @@ class ProfileViewModel extends ChangeNotifier {
   AppProfile? _profile;
   List<Post> _myPosts = const <Post>[];
   List<Post> _savedPosts = const <Post>[];
+  int _followerCount = 0;
+  int _followingCount = 0;
   Uint8List? _pendingAvatarBytes;
   String? _pendingAvatarFileName;
   bool _isLoading = true;
@@ -43,6 +45,12 @@ class ProfileViewModel extends ChangeNotifier {
 
   /// Posts saved/bookmarked by the signed-in user.
   List<Post> get savedPosts => _savedPosts;
+
+  /// Total accounts following the signed-in user.
+  int get followerCount => _followerCount;
+
+  /// Total accounts followed by the signed-in user.
+  int get followingCount => _followingCount;
 
   /// Newly selected avatar bytes awaiting upload.
   Uint8List? get pendingAvatarBytes => _pendingAvatarBytes;
@@ -65,13 +73,15 @@ class ProfileViewModel extends ChangeNotifier {
   /// Signed-in user email address, if available.
   String? get email => _authRepository.currentUser?.email;
 
-  /// Loads the current user's profile, uploads, and saved posts.
+  /// Loads the current user's profile, follow counts, uploads, and saved posts.
   Future<void> load() async {
     final user = _authRepository.currentUser;
     if (user == null) {
       _profile = null;
       _myPosts = const <Post>[];
       _savedPosts = const <Post>[];
+      _followerCount = 0;
+      _followingCount = 0;
       _isLoading = false;
       notifyListeners();
       return;
@@ -86,6 +96,8 @@ class ProfileViewModel extends ChangeNotifier {
         _profileRepository.getProfile(user.id),
         _feedRepository.getPosts(authorId: user.id),
         _feedRepository.getBookmarkedPosts(),
+        _profileRepository.getFollowerIds(user.id),
+        _profileRepository.getFollowingIds(user.id),
       ]);
 
       _profile = (results[0] as AppProfile?) ??
@@ -95,6 +107,8 @@ class ProfileViewModel extends ChangeNotifier {
           );
       _myPosts = results[1] as List<Post>;
       _savedPosts = results[2] as List<Post>;
+      _followerCount = (results[3] as Set<String>).length;
+      _followingCount = (results[4] as Set<String>).length;
     } catch (_) {
       _errorMessage = 'Could not load profile.';
     } finally {
@@ -119,12 +133,42 @@ class ProfileViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Updates only the Instagram-style floating avatar note bubble.
+  Future<bool> saveStatusNote(String statusNote) async {
+    final user = _authRepository.currentUser;
+    if (user == null) return false;
+
+    _isSaving = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      _profile = await _profileRepository.saveStatusNote(
+        userId: user.id,
+        statusNote: statusNote,
+      );
+      _successMessage = statusNote.trim().isEmpty ? 'Note cleared.' : 'Note shared.';
+      return true;
+    } on PostgrestException catch (error) {
+      _errorMessage = error.message;
+      return false;
+    } catch (_) {
+      _errorMessage = 'Could not update note.';
+      return false;
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
+
   /// Persists updated profile fields to Supabase and returns `true` on success.
   Future<bool> save({
     required String displayName,
     required String campusTag,
     required String username,
     required String bio,
+    String statusNote = '',
+    String websiteUrl = '',
   }) async {
     final user = _authRepository.currentUser;
     if (user == null) return false;
@@ -140,6 +184,8 @@ class ProfileViewModel extends ChangeNotifier {
         displayName: displayName,
         campusTag: campusTag,
         bio: bio,
+        statusNote: statusNote,
+        websiteUrl: websiteUrl,
         username: username,
         avatarBytes: _pendingAvatarBytes,
         avatarFileName: _pendingAvatarFileName,

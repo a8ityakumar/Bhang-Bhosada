@@ -10,6 +10,8 @@ class AppProfile {
     this.username,
     this.campusTag = '',
     this.bio = '',
+    this.statusNote = '',
+    this.websiteUrl = '',
     this.avatarUrl,
   });
 
@@ -28,6 +30,12 @@ class AppProfile {
   /// A short optional profile bio.
   final String bio;
 
+  /// Short Instagram-style floating bubble note shown above the avatar.
+  final String statusNote;
+
+  /// Optional external link shown on the profile header.
+  final String websiteUrl;
+
   /// An optional public avatar image URL.
   final String? avatarUrl;
 
@@ -40,12 +48,22 @@ class AppProfile {
     return 'Member';
   }
 
+  /// Returns a handle string prefixed with `@`, falling back to [primaryLabel].
+  String get handleLabel {
+    if (username != null && username!.trim().isNotEmpty) {
+      return '@${username!.trim()}';
+    }
+    return primaryLabel;
+  }
+
   /// Returns a copy with selectively replaced fields.
   AppProfile copyWith({
     String? displayName,
     String? username,
     String? campusTag,
     String? bio,
+    String? statusNote,
+    String? websiteUrl,
     String? avatarUrl,
   }) {
     return AppProfile(
@@ -54,6 +72,8 @@ class AppProfile {
       username: username ?? this.username,
       campusTag: campusTag ?? this.campusTag,
       bio: bio ?? this.bio,
+      statusNote: statusNote ?? this.statusNote,
+      websiteUrl: websiteUrl ?? this.websiteUrl,
       avatarUrl: avatarUrl ?? this.avatarUrl,
     );
   }

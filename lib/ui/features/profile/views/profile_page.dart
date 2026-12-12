@@ -1,22 +1,30 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../data/repositories/auth_repository.dart';
+import '../../../../data/repositories/chat_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
+import '../../../../domain/models/app_profile.dart';
+import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../auth/views/auth_sheet.dart';
+import '../../composer/views/composer_sheet.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/post_card.dart';
 import '../../feed/views/post_detail_sheet.dart';
 import '../view_models/profile_view_model.dart';
+import 'author_profile_page.dart';
+import 'instagram_profile_widgets.dart';
 
-/// Liquid-glass Profile & Saved hub showing member identity, uploads, and bookmarks.
+/// Instagram-inspired Profile & Saved Space showing member avatar note,
+/// follow stats, circular format highlights, and 3-column grid / feed views.
 class ProfilePage extends StatefulWidget {
   /// Creates a [ProfilePage].
   const ProfilePage({
@@ -25,12 +33,13 @@ class ProfilePage extends StatefulWidget {
     required this.profileRepository,
     required this.feedRepository,
     required this.feedViewModel,
+    this.chatRepository,
   });
 
   /// Repository handling sign-out and current user identity.
   final AuthRepository authRepository;
 
-  /// Repository handling profile persistence.
+  /// Repository handling profile persistence and follow lists.
   final ProfileRepository profileRepository;
 
   /// Repository handling authored and bookmarked posts.
@@ -39,6 +48,9 @@ class ProfilePage extends StatefulWidget {
   /// Shared feed view model for syncing likes, bookmarks, and deletions.
   final FeedViewModel feedViewModel;
 
+  /// Optional chat repository forwarded when opening another member's profile.
+  final ChatRepository? chatRepository;
+
   @override
   State<ProfilePage> createState() => _ProfilePageState();
 }
@@ -46,7 +58,27 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   late final ProfileViewModel _viewModel;
   StreamSubscription<AuthState>? _authSub;
-  int _selectedSegment = 0;
+  int _selectedTab = 0;
+  MediaKind? _highlightFilter;
+
+  static const List<ProfileTabDescriptor> _tabs = <ProfileTabDescriptor>[
+    ProfileTabDescriptor(
+      icon: Icons.grid_on_rounded,
+      label: 'Posts grid',
+    ),
+    ProfileTabDescriptor(
+      icon: Icons.play_circle_outline_rounded,
+      label: 'Videos and audio',
+    ),
+    ProfileTabDescriptor(
+      icon: Icons.bookmark_outline_rounded,
+      label: 'Saved posts',
+    ),
+    ProfileTabDescriptor(
+      icon: Icons.view_agenda_outlined,
+      label: 'Feed list view',
+    ),
+  ];
 
   @override
   void initState() {
@@ -78,6 +110,99 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> _openNewPost() async {
+    final created = await ComposerSheet.show(
+      context,
+      feedRepository: widget.feedRepository,
+    );
+    if (created != null && mounted) {
+      widget.feedViewModel.prependPost(created);
+      await _viewModel.load();
+    }
+  }
+
+  Future<void> _openNoteDialog() async {
+    final controller = TextEditingController(
+      text: _viewModel.profile?.statusNote ?? '',
+    );
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Share a Note'),
+          content: TextField(
+            controller: controller,
+            maxLength: 60,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Status note',
+              hintText: 'Studying in library, dropping notes soon...',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(''),
+              child: const Text('Clear'),
+            ),
+            FilledButton(
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(controller.text),
+              child: const Text('Share'),
+            ),
+          ],
+        );
+      },
+    );
+    controller.dispose();
+    if (saved == null || !mounted) return;
+    final ok = await _viewModel.saveStatusNote(saved);
+    if (ok && mounted) {
+      await widget.feedViewModel.refresh(silent: true);
+    }
+  }
+
+  Future<void> _shareProfile(AppProfile profile) async {
+    final summary =
+        '${profile.primaryLabel} (${profile.handleLabel}) on OpenCampus';
+    await Clipboard.setData(ClipboardData(text: summary));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile handle copied to clipboard.')),
+      );
+    }
+  }
+
+  void _openFollowList({required bool followers}) {
+    final userId = _viewModel.profile?.id;
+    if (userId == null) return;
+    FollowListSheet.show(
+      context,
+      title: followers ? 'Followers' : 'Following',
+      futureProfiles: followers
+          ? widget.profileRepository.getFollowerProfiles(userId)
+          : widget.profileRepository.getFollowingProfiles(userId),
+      onSelectProfile: (member) {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => AuthorProfilePage(
+              author: member,
+              feedRepository: widget.feedRepository,
+              authRepository: widget.authRepository,
+              feedViewModel: widget.feedViewModel,
+              profileRepository: widget.profileRepository,
+              chatRepository: widget.chatRepository,
+              onEnsureSignedIn: () async => widget.authRepository.isSignedIn,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _openEditProfile() async {
     final profile = _viewModel.profile;
     final nameController =
@@ -86,6 +211,10 @@ class _ProfilePageState extends State<ProfilePage> {
         TextEditingController(text: profile?.username ?? '');
     final campusController =
         TextEditingController(text: profile?.campusTag ?? '');
+    final noteController =
+        TextEditingController(text: profile?.statusNote ?? '');
+    final websiteController =
+        TextEditingController(text: profile?.websiteUrl ?? '');
     final bioController = TextEditingController(text: profile?.bio ?? '');
 
     await showModalBottomSheet<void>(
@@ -166,10 +295,28 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                     const SizedBox(height: 12),
                     TextField(
+                      controller: noteController,
+                      maxLength: 60,
+                      decoration: const InputDecoration(
+                        labelText: 'Avatar Note (optional)',
+                        hintText: 'Note...',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
                       controller: campusController,
                       decoration: const InputDecoration(
                         labelText: 'College / Community Tag (optional)',
                         hintText: 'MIT • CS, or Community',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: websiteController,
+                      keyboardType: TextInputType.url,
+                      decoration: const InputDecoration(
+                        labelText: 'Website / Portfolio Link (optional)',
+                        hintText: 'github.com/alexk',
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -205,6 +352,8 @@ class _ProfilePageState extends State<ProfilePage> {
                                 campusTag: campusController.text,
                                 username: handleController.text,
                                 bio: bioController.text,
+                                statusNote: noteController.text,
+                                websiteUrl: websiteController.text,
                               );
                               if (ok && sheetContext.mounted) {
                                 Navigator.of(sheetContext).pop();
@@ -235,7 +384,52 @@ class _ProfilePageState extends State<ProfilePage> {
     nameController.dispose();
     handleController.dispose();
     campusController.dispose();
+    noteController.dispose();
+    websiteController.dispose();
     bioController.dispose();
+  }
+
+  List<Post> _visiblePosts() {
+    List<Post> base;
+    if (_selectedTab == 1) {
+      base = _viewModel.myPosts
+          .where((p) =>
+              p.mediaKind == MediaKind.video || p.mediaKind == MediaKind.audio)
+          .toList(growable: false);
+    } else if (_selectedTab == 2) {
+      base = _viewModel.savedPosts;
+    } else {
+      base = _viewModel.myPosts;
+    }
+
+    if (_highlightFilter == null) return base;
+    return base
+        .where((p) => p.mediaKind == _highlightFilter)
+        .toList(growable: false);
+  }
+
+  Future<void> _openGridPostModal(Post post) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return ListenableBuilder(
+          listenable: widget.feedViewModel,
+          builder: (sheetContext, _) {
+            final livePost = widget.feedViewModel.allPosts.firstWhere(
+              (item) => item.id == post.id,
+              orElse: () => post,
+            );
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+              child: _buildCard(sheetContext, livePost),
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -298,7 +492,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Sign in to upload files, customize your profile, and keep saved posts.',
+                            'Sign in to build your Instagram-style portfolio, connect with followers, and save posts.',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -322,9 +516,9 @@ class _ProfilePageState extends State<ProfilePage> {
           );
         }
 
-        final profile = _viewModel.profile;
-        final activePosts =
-            _selectedSegment == 0 ? _viewModel.myPosts : _viewModel.savedPosts;
+        final profile = _viewModel.profile ??
+            const AppProfile(id: 'me', displayName: 'Member');
+        final activePosts = _visiblePosts();
 
         return Scaffold(
           backgroundColor: Colors.transparent,
@@ -333,7 +527,9 @@ class _ProfilePageState extends State<ProfilePage> {
             title: Semantics(
               header: true,
               child: Text(
-                'Space',
+                profile.handleLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.4,
@@ -341,6 +537,11 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ),
             actions: [
+              IconButton(
+                tooltip: 'New post or file upload',
+                onPressed: _openNewPost,
+                icon: const Icon(Icons.add_box_outlined),
+              ),
               TextButton(
                 onPressed: _viewModel.signOut,
                 child: const Text('Sign Out'),
@@ -349,189 +550,124 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
           body: SafeArea(
             bottom: false,
-            child: _viewModel.isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(
-                      semanticsLabel: 'Loading profile',
-                    ),
-                  )
-                : Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 640),
-                      child: RefreshIndicator(
-                        onRefresh: _viewModel.load,
-                        child: ListView(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 118),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: RefreshIndicator(
+                  onRefresh: _viewModel.load,
+                  child: _viewModel.isLoading
+                      ? const Center(child: CircularProgressIndicator())
+                      : ListView(
+                          padding: const EdgeInsets.only(bottom: 120),
                           children: [
-                            LiquidGlassSurface(
-                              borderRadius: 24,
-                              padding: const EdgeInsets.all(20),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
+                            InstagramProfileHeader(
+                              profile: profile,
+                              postCount: _viewModel.myPosts.length,
+                              followerCount: _viewModel.followerCount,
+                              followingCount: _viewModel.followingCount,
+                              isOwnProfile: true,
+                              onTapStatusNote: _openNoteDialog,
+                              onTapFollowers: () =>
+                                  _openFollowList(followers: true),
+                              onTapFollowing: () =>
+                                  _openFollowList(followers: false),
+                              onPrimaryAction: _openEditProfile,
+                              onSecondaryAction: () => _shareProfile(profile),
+                            ),
+                            const SizedBox(height: 6),
+                            InstagramHighlightsStrip(
+                              posts: _viewModel.myPosts,
+                              selectedFilter: _highlightFilter,
+                              onSelectFilter: (kind) {
+                                setState(() {
+                                  _highlightFilter =
+                                      (_highlightFilter == kind) ? null : kind;
+                                });
+                              },
+                              showNewAction: true,
+                              onNewTap: _openNewPost,
+                            ),
+                            const SizedBox(height: 8),
+                            InstagramIconTabBar(
+                              tabs: _tabs,
+                              selectedIndex: _selectedTab,
+                              onSelect: (index) =>
+                                  setState(() => _selectedTab = index),
+                            ),
+                            if (activePosts.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: LiquidGlassSurface(
+                                  borderRadius: 20,
+                                  padding: const EdgeInsets.all(22),
+                                  child: Column(
                                     children: [
-                                      UserAvatar(
-                                        name: profile?.primaryLabel ?? 'Member',
-                                        avatarUrl: profile?.avatarUrl,
-                                        radius: 34,
-                                        decorative: true,
+                                      Icon(
+                                        _selectedTab == 2
+                                            ? Icons.bookmark_border_rounded
+                                            : Icons.collections_outlined,
+                                        size: 32,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
                                       ),
-                                      const SizedBox(width: 14),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              profile?.primaryLabel ?? 'Member',
-                                              style: theme.textTheme.titleMedium
-                                                  ?.copyWith(
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                            if (profile?.username != null &&
-                                                profile!.username!
-                                                    .trim()
-                                                    .isNotEmpty)
-                                              Text(
-                                                '@${profile.username}',
-                                                style: theme.textTheme.bodySmall
-                                                    ?.copyWith(
-                                                  color: theme.colorScheme
-                                                      .onSurfaceVariant,
-                                                ),
-                                              ),
-                                            if (_viewModel.email != null)
-                                              Text(
-                                                _viewModel.email!,
-                                                style: theme.textTheme.bodySmall
-                                                    ?.copyWith(
-                                                  color: theme.colorScheme
-                                                      .onSurfaceVariant,
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (profile != null &&
-                                      profile.campusTag.trim().isNotEmpty) ...[
-                                    const SizedBox(height: 12),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: theme.colorScheme
-                                            .surfaceContainerHighest,
-                                        borderRadius:
-                                            BorderRadius.circular(999),
-                                      ),
-                                      child: Text(
-                                        profile.campusTag.trim(),
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                  if (profile != null &&
-                                      profile.bio.trim().isNotEmpty) ...[
-                                    const SizedBox(height: 10),
-                                    Text(
-                                      profile.bio.trim(),
-                                      style: theme.textTheme.bodyMedium,
-                                    ),
-                                  ],
-                                  const SizedBox(height: 14),
-                                  Row(
-                                    children: [
+                                      const SizedBox(height: 8),
                                       Text(
-                                        '${_viewModel.myPosts.length} Uploads  •  ${_viewModel.savedPosts.length} Saved',
-                                        style: theme.textTheme.labelMedium
+                                        _selectedTab == 2
+                                            ? 'No saved posts yet'
+                                            : 'Nothing uploaded here yet',
+                                        style: theme.textTheme.bodyMedium
                                             ?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        _selectedTab == 2
+                                            ? 'Bookmark posts from the feed to keep quick access here.'
+                                            : 'Tap + to upload photos, videos, PDFs, audio, or notes.',
+                                        textAlign: TextAlign.center,
+                                        style:
+                                            theme.textTheme.bodySmall?.copyWith(
                                           color: theme
                                               .colorScheme.onSurfaceVariant,
-                                          fontWeight: FontWeight.w600,
                                         ),
                                       ),
-                                      const Spacer(),
-                                      OutlinedButton(
-                                        onPressed: _openEditProfile,
-                                        child: const Text('Edit Profile'),
-                                      ),
                                     ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            LiquidGlassSurface(
-                              borderRadius: 20,
-                              padding: const EdgeInsets.all(6),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: LiquidPillChip(
-                                      icon: Icons.upload_file_rounded,
-                                      label: 'My Uploads',
-                                      selected: _selectedSegment == 0,
-                                      onTap: () =>
-                                          setState(() => _selectedSegment = 0),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: LiquidPillChip(
-                                      icon: Icons.bookmark_outline_rounded,
-                                      label: 'Saved',
-                                      selected: _selectedSegment == 1,
-                                      onTap: () =>
-                                          setState(() => _selectedSegment = 1),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            if (activePosts.isEmpty)
-                              LiquidGlassSurface(
-                                borderRadius: 20,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 20,
-                                  vertical: 32,
-                                ),
-                                child: Text(
-                                  _selectedSegment == 0
-                                      ? 'You have not uploaded anything yet.'
-                                      : 'No saved posts yet. Tap the bookmark icon on any post to save it here.',
-                                  textAlign: TextAlign.center,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                               )
+                            else if (_selectedTab == 3)
+                              Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                                child: Column(
+                                  children: [
+                                    for (var i = 0;
+                                        i < activePosts.length;
+                                        i++) ...[
+                                      if (i > 0) const SizedBox(height: 12),
+                                      _buildCard(context, activePosts[i]),
+                                    ],
+                                  ],
+                                ),
+                              )
                             else
-                              for (var i = 0; i < activePosts.length; i++) ...[
-                                if (i > 0) const SizedBox(height: 12),
-                                _buildPostCard(activePosts[i]),
-                              ],
+                              InstagramMediaGrid(
+                                posts: activePosts,
+                                onTapPost: _openGridPostModal,
+                              ),
                           ],
                         ),
-                      ),
-                    ),
-                  ),
+                ),
+              ),
+            ),
           ),
         );
       },
     );
   }
 
-  Widget _buildPostCard(Post post) {
+  Widget _buildCard(BuildContext context, Post post) {
     return PostCard(
       post: post,
       isOwner: widget.feedViewModel.currentUserId == post.authorId,
@@ -549,15 +685,17 @@ class _ProfilePageState extends State<ProfilePage> {
         final ok = await PostActionsHelper.confirmDelete(context, post);
         if (!ok) return;
         await widget.feedViewModel.deletePost(post);
-        await _viewModel.load();
+        if (mounted) await _viewModel.load();
       },
       onOpenComments: () => PostDetailSheet.show(
         context,
         post: post,
         feedRepository: widget.feedRepository,
         authRepository: widget.authRepository,
-        onCommentCountDelta: (delta) =>
-            widget.feedViewModel.incrementCommentCount(post.id, delta),
+        onCommentCountDelta: (delta) {
+          widget.feedViewModel.incrementCommentCount(post.id, delta);
+          _viewModel.load();
+        },
       ),
     );
   }

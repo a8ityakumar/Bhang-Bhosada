@@ -5,27 +5,34 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
+import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 
-/// ViewModel managing the social feed, search, filtering, likes, bookmarks, and live updates.
+/// ViewModel managing the social feed, search, filtering, follows, likes, bookmarks, and live updates.
 class FeedViewModel extends ChangeNotifier {
   /// Creates a [FeedViewModel].
   FeedViewModel({
     required FeedRepository feedRepository,
     required AuthRepository authRepository,
+    ProfileRepository? profileRepository,
   })  : _feedRepository = feedRepository,
-        _authRepository = authRepository;
+        _authRepository = authRepository,
+        _profileRepository = profileRepository;
 
   final FeedRepository _feedRepository;
   final AuthRepository _authRepository;
+  final ProfileRepository? _profileRepository;
 
   StreamSubscription<AuthState>? _authSub;
   RealtimeChannel? _feedChannel;
+  RealtimeChannel? _followChannel;
 
   List<Post> _allPosts = const <Post>[];
+  Set<String> _followingIds = const <String>{};
   MediaKind? _selectedFilter;
   String? _selectedCampusTag;
+  bool _followingOnly = false;
   String _searchQuery = '';
   bool _isLoading = false;
   String? _errorMessage;
@@ -33,10 +40,22 @@ class FeedViewModel extends ChangeNotifier {
   /// All loaded posts before local search or campus filtering.
   List<Post> get allPosts => _allPosts;
 
-  /// Posts filtered by [selectedFilter], [selectedCampusTag], and [searchQuery].
+  /// Member IDs the current user follows.
+  Set<String> get followingIds => _followingIds;
+
+  /// Whether the feed is filtered to followed accounts only.
+  bool get followingOnly => _followingOnly;
+
+  /// Returns `true` when the signed-in user follows [userId].
+  bool isFollowing(String userId) => _followingIds.contains(userId);
+
+  /// Posts filtered by [selectedFilter], [followingOnly], [selectedCampusTag], and [searchQuery].
   List<Post> get posts {
     final query = _searchQuery.trim().toLowerCase();
     return _allPosts.where((post) {
+      if (_followingOnly && !_followingIds.contains(post.authorId)) {
+        return false;
+      }
       if (_selectedFilter != null && post.mediaKind != _selectedFilter) {
         return false;
       }
@@ -107,7 +126,17 @@ class FeedViewModel extends ChangeNotifier {
     _feedChannel ??= _feedRepository.watchFeedChanges(() {
       refresh(silent: true);
     });
+    _followChannel ??= _profileRepository?.watchFollowChanges(() {
+      refreshFollowing();
+    });
     await refresh();
+  }
+
+  /// Toggles between all posts and followed creators only.
+  void setFollowingOnly(bool value) {
+    if (_followingOnly == value) return;
+    _followingOnly = value;
+    notifyListeners();
   }
 
   /// Updates the active [MediaKind] filter without blocking the UI.
@@ -135,11 +164,31 @@ class FeedViewModel extends ChangeNotifier {
   void clearFilters() {
     _selectedFilter = null;
     _selectedCampusTag = null;
+    _followingOnly = false;
     _searchQuery = '';
     notifyListeners();
   }
 
-  /// Fetches posts from Supabase.
+  /// Reloads the set of user IDs that the signed-in user follows.
+  Future<void> refreshFollowing() async {
+    final userId = currentUserId;
+    final profileRepo = _profileRepository;
+    if (userId == null || profileRepo == null) {
+      if (_followingIds.isNotEmpty) {
+        _followingIds = const <String>{};
+        notifyListeners();
+      }
+      return;
+    }
+    try {
+      _followingIds = await profileRepo.getFollowingIds(userId);
+      notifyListeners();
+    } catch (_) {
+      // Keep cached follow state on transient offline errors.
+    }
+  }
+
+  /// Fetches posts and follow graph from Supabase.
   Future<void> refresh({bool silent = false}) async {
     if (!silent) {
       _isLoading = true;
@@ -148,7 +197,20 @@ class FeedViewModel extends ChangeNotifier {
     }
 
     try {
-      _allPosts = await _feedRepository.getPosts();
+      final postsFuture = _feedRepository.getPosts();
+      final userId = currentUserId;
+      final profileRepo = _profileRepository;
+      if (userId != null && profileRepo != null) {
+        final results = await Future.wait<dynamic>(<Future<dynamic>>[
+          postsFuture,
+          profileRepo.getFollowingIds(userId),
+        ]);
+        _allPosts = results[0] as List<Post>;
+        _followingIds = results[1] as Set<String>;
+      } else {
+        _allPosts = await postsFuture;
+        _followingIds = const <String>{};
+      }
       _errorMessage = null;
     } on PostgrestException catch (error) {
       _errorMessage = error.message;
@@ -157,6 +219,36 @@ class FeedViewModel extends ChangeNotifier {
     } finally {
       _isLoading = false;
       notifyListeners();
+    }
+  }
+
+  /// Optimistically follows or unfollows [targetUserId] and syncs to Supabase.
+  Future<void> toggleFollow(String targetUserId) async {
+    final profileRepo = _profileRepository;
+    if (profileRepo == null || targetUserId == currentUserId) return;
+
+    final previous = Set<String>.from(_followingIds);
+    final shouldFollow = !previous.contains(targetUserId);
+    final updated = Set<String>.from(previous);
+    if (shouldFollow) {
+      updated.add(targetUserId);
+    } else {
+      updated.remove(targetUserId);
+    }
+
+    _followingIds = updated;
+    notifyListeners();
+
+    try {
+      if (shouldFollow) {
+        await profileRepo.followUser(targetUserId);
+      } else {
+        await profileRepo.unfollowUser(targetUserId);
+      }
+    } catch (_) {
+      _followingIds = previous;
+      notifyListeners();
+      rethrow;
     }
   }
 
@@ -238,6 +330,7 @@ class FeedViewModel extends ChangeNotifier {
   void dispose() {
     _authSub?.cancel();
     _feedChannel?.unsubscribe();
+    _followChannel?.unsubscribe();
     super.dispose();
   }
 }

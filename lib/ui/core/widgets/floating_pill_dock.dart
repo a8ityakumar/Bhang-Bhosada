@@ -10,6 +10,7 @@ class DockDestination {
     required this.label,
     required this.icon,
     required this.selectedIcon,
+    this.badgeCount = 0,
   });
 
   /// Short accessible tab label.
@@ -20,6 +21,9 @@ class DockDestination {
 
   /// Icon shown when selected.
   final IconData selectedIcon;
+
+  /// Optional unread counter badge shown on the tab icon.
+  final int badgeCount;
 }
 
 /// Quick-upload action options surfaced from the multi-purpose dock.
@@ -78,7 +82,7 @@ class FloatingPillDock extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -88,7 +92,7 @@ class FloatingPillDock extends StatelessWidget {
             ),
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
+                constraints: const BoxConstraints(maxWidth: 480),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -96,7 +100,7 @@ class FloatingPillDock extends StatelessWidget {
                       child: LiquidGlassSurface(
                         borderRadius: 34,
                         blurSigma: 24,
-                        padding: const EdgeInsets.all(6),
+                        padding: const EdgeInsets.all(4),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -110,7 +114,7 @@ class FloatingPillDock extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     _DockActionButton(
                       isOpen: quickMenuOpen,
                       shadowColor: shadowColor,
@@ -145,11 +149,18 @@ class _DockTabItem extends StatelessWidget {
     final activeFg = theme.colorScheme.onPrimary;
     final inactiveFg = theme.colorScheme.onSurfaceVariant;
 
+    final badgeText = destination.badgeCount > 99
+        ? '99+'
+        : '${destination.badgeCount}';
+    final semanticLabel = destination.badgeCount > 0
+        ? '${destination.label} (${destination.badgeCount} unread)'
+        : destination.label;
+
     return Semantics(
       button: true,
       selected: selected,
       excludeSemantics: true,
-      label: destination.label,
+      label: semanticLabel,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -158,9 +169,9 @@ class _DockTabItem extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 280),
             curve: Curves.easeOutCubic,
-            constraints: const BoxConstraints(minWidth: 52, minHeight: 48),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             padding: EdgeInsets.symmetric(
-              horizontal: selected ? 16 : 14,
+              horizontal: selected ? 12 : 9,
               vertical: 10,
             ),
             decoration: BoxDecoration(
@@ -170,25 +181,57 @@ class _DockTabItem extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AnimatedScale(
-                  scale: selected ? 1.08 : 1.0,
-                  duration: const Duration(milliseconds: 240),
-                  curve: Curves.easeOutBack,
-                  child: Icon(
-                    selected ? destination.selectedIcon : destination.icon,
-                    size: 21,
-                    color: selected ? activeFg : inactiveFg,
-                  ),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    AnimatedScale(
+                      scale: selected ? 1.08 : 1.0,
+                      duration: const Duration(milliseconds: 240),
+                      curve: Curves.easeOutBack,
+                      child: Icon(
+                        selected ? destination.selectedIcon : destination.icon,
+                        size: 20,
+                        color: selected ? activeFg : inactiveFg,
+                      ),
+                    ),
+                    if (destination.badgeCount > 0)
+                      Positioned(
+                        top: -5,
+                        right: -7,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? activeFg
+                                : theme.colorScheme.error,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            badgeText,
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              color: selected
+                                  ? activeBg
+                                  : theme.colorScheme.onError,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
                 AnimatedSize(
                   duration: const Duration(milliseconds: 260),
                   curve: Curves.easeOutCubic,
                   child: selected
                       ? Padding(
-                          padding: const EdgeInsets.only(left: 8),
+                          padding: const EdgeInsets.only(left: 5),
                           child: Text(
                             destination.label,
-                            style: theme.textTheme.labelLarge?.copyWith(
+                            style: theme.textTheme.labelMedium?.copyWith(
                               color: activeFg,
                               fontWeight: FontWeight.w700,
                             ),
@@ -248,8 +291,8 @@ class _DockActionButton extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 240),
             curve: Curves.easeOutCubic,
-            width: 58,
-            height: 58,
+            width: 52,
+            height: 52,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               boxShadow: [

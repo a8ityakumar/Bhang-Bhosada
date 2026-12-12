@@ -11,6 +11,9 @@ class SupabaseService {
 
   final SupabaseClient _client;
 
+  static const String _profileColumns =
+      'id, username, display_name, campus_tag, bio, status_note, website_url, avatar_url';
+
   static const String _postSelect = '''
     id,
     author_id,
@@ -22,7 +25,7 @@ class SupabaseService {
     file_size_bytes,
     mime_type,
     created_at,
-    profiles!posts_author_id_fkey(id, username, display_name, campus_tag, bio, avatar_url),
+    profiles!posts_author_id_fkey($_profileColumns),
     post_likes(user_id),
     post_bookmarks(user_id),
     comments(count)
@@ -84,9 +87,27 @@ class SupabaseService {
   Future<Map<String, dynamic>?> fetchProfile(String userId) {
     return _client
         .from('profiles')
-        .select('id, username, display_name, campus_tag, bio, avatar_url')
+        .select(_profileColumns)
         .eq('id', userId)
         .maybeSingle();
+  }
+
+  /// Fetches directory profiles ordered by most recently updated.
+  Future<List<Map<String, dynamic>>> fetchAllProfiles({int limit = 100}) {
+    return _client
+        .from('profiles')
+        .select(_profileColumns)
+        .order('updated_at', ascending: false)
+        .limit(limit);
+  }
+
+  /// Fetches profiles for a list of member [userIds].
+  Future<List<Map<String, dynamic>>> fetchProfilesByIds(List<String> userIds) {
+    if (userIds.isEmpty) return Future<List<Map<String, dynamic>>>.value(const []);
+    return _client
+        .from('profiles')
+        .select(_profileColumns)
+        .inFilter('id', userIds);
   }
 
   /// Upserts profile fields for [userId].
@@ -95,6 +116,8 @@ class SupabaseService {
     required String displayName,
     required String campusTag,
     String bio = '',
+    String? statusNote,
+    String? websiteUrl,
     String? username,
     String? avatarUrl,
   }) {
@@ -108,6 +131,12 @@ class SupabaseService {
           : username.trim().toLowerCase(),
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     };
+    if (statusNote != null) {
+      payload['status_note'] = statusNote.trim();
+    }
+    if (websiteUrl != null) {
+      payload['website_url'] = websiteUrl.trim();
+    }
     if (avatarUrl != null) {
       payload['avatar_url'] = avatarUrl;
     }
@@ -115,7 +144,23 @@ class SupabaseService {
     return _client
         .from('profiles')
         .upsert(payload)
-        .select('id, username, display_name, campus_tag, bio, avatar_url')
+        .select(_profileColumns)
+        .single();
+  }
+
+  /// Updates only the Instagram-style avatar status note bubble for [userId].
+  Future<Map<String, dynamic>> updateStatusNote({
+    required String userId,
+    required String statusNote,
+  }) {
+    return _client
+        .from('profiles')
+        .update({
+          'status_note': statusNote.trim(),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        })
+        .eq('id', userId)
+        .select(_profileColumns)
         .single();
   }
 
@@ -260,7 +305,7 @@ class SupabaseService {
           author_id,
           body,
           created_at,
-          profiles!comments_author_id_fkey(id, username, display_name, campus_tag, bio, avatar_url)
+          profiles!comments_author_id_fkey($_profileColumns)
         ''')
         .eq('post_id', postId)
         .order('created_at', ascending: true);
@@ -285,7 +330,7 @@ class SupabaseService {
           author_id,
           body,
           created_at,
-          profiles!comments_author_id_fkey(id, username, display_name, campus_tag, bio, avatar_url)
+          profiles!comments_author_id_fkey($_profileColumns)
         ''')
         .single();
   }
@@ -293,6 +338,110 @@ class SupabaseService {
   /// Deletes a comment by [commentId].
   Future<void> deleteComment(String commentId) {
     return _client.from('comments').delete().eq('id', commentId);
+  }
+
+  /// Fetches follower IDs for [userId].
+  Future<List<String>> fetchFollowerIds(String userId) async {
+    final rows = await _client
+        .from('follows')
+        .select('follower_id')
+        .eq('following_id', userId);
+    return rows
+        .map((row) => row['follower_id'] as String)
+        .toList(growable: false);
+  }
+
+  /// Fetches user IDs that [userId] currently follows.
+  Future<List<String>> fetchFollowingIds(String userId) async {
+    final rows = await _client
+        .from('follows')
+        .select('following_id')
+        .eq('follower_id', userId);
+    return rows
+        .map((row) => row['following_id'] as String)
+        .toList(growable: false);
+  }
+
+  /// Creates a follow relationship from [followerId] to [followingId].
+  Future<void> followUser({
+    required String followerId,
+    required String followingId,
+  }) {
+    return _client.from('follows').insert({
+      'follower_id': followerId,
+      'following_id': followingId,
+    });
+  }
+
+  /// Removes a follow relationship from [followerId] to [followingId].
+  Future<void> unfollowUser({
+    required String followerId,
+    required String followingId,
+  }) {
+    return _client
+        .from('follows')
+        .delete()
+        .eq('follower_id', followerId)
+        .eq('following_id', followingId);
+  }
+
+  /// Fetches all direct messages where [myId] is either sender or recipient.
+  Future<List<Map<String, dynamic>>> fetchMyMessages(
+    String myId, {
+    int limit = 300,
+  }) {
+    return _client
+        .from('direct_messages')
+        .select('id, sender_id, recipient_id, body, read_at, created_at')
+        .or('sender_id.eq.$myId,recipient_id.eq.$myId')
+        .order('created_at', ascending: false)
+        .limit(limit);
+  }
+
+  /// Fetches 1-on-1 messages between [myId] and [otherId] ordered oldest-first.
+  Future<List<Map<String, dynamic>>> fetchMessagesBetween({
+    required String myId,
+    required String otherId,
+    int limit = 200,
+  }) {
+    return _client
+        .from('direct_messages')
+        .select('id, sender_id, recipient_id, body, read_at, created_at')
+        .or(
+          'and(sender_id.eq.$myId,recipient_id.eq.$otherId),and(sender_id.eq.$otherId,recipient_id.eq.$myId)',
+        )
+        .order('created_at', ascending: true)
+        .limit(limit);
+  }
+
+  /// Sends a direct message from [senderId] to [recipientId].
+  Future<Map<String, dynamic>> sendDirectMessage({
+    required String senderId,
+    required String recipientId,
+    required String body,
+  }) {
+    return _client
+        .from('direct_messages')
+        .insert({
+          'sender_id': senderId,
+          'recipient_id': recipientId,
+          'body': body.trim(),
+        })
+        .select('id, sender_id, recipient_id, body, read_at, created_at')
+        .single();
+  }
+
+  /// Marks all unread messages from [senderId] to [myId] as read.
+  Future<void> markConversationRead({
+    required String myId,
+    required String senderId,
+  }) {
+    return _client
+        .from('direct_messages')
+        .update({'read_at': DateTime.now().toUtc().toIso8601String()})
+        .eq('recipient_id', myId)
+        .eq('sender_id', senderId)
+        .isFilter('read_at', null);
   }
 
   /// Subscribes to real-time INSERT/DELETE changes on `public.posts`.
@@ -303,6 +452,35 @@ class SupabaseService {
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'posts',
+          callback: (_) => onChanged(),
+        )
+        .subscribe();
+  }
+
+  /// Subscribes to real-time changes on `public.follows`.
+  RealtimeChannel subscribeToFollowChanges(void Function() onChanged) {
+    return _client
+        .channel('public:follows')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'follows',
+          callback: (_) => onChanged(),
+        )
+        .subscribe();
+  }
+
+  /// Subscribes to real-time changes on `public.direct_messages`.
+  RealtimeChannel subscribeToDirectMessages(
+    String channelKey,
+    void Function() onChanged,
+  ) {
+    return _client
+        .channel('public:direct_messages:$channelKey')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'direct_messages',
           callback: (_) => onChanged(),
         )
         .subscribe();

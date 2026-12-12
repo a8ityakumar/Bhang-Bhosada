@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_campus/domain/models/app_profile.dart';
+import 'package:open_campus/domain/models/direct_message.dart';
 import 'package:open_campus/domain/models/media_kind.dart';
 import 'package:open_campus/domain/models/post.dart';
 
@@ -63,6 +64,33 @@ void main() {
         fileSizeBytes: 3 * 1024 * 1024,
       );
       expect(mb.formattedFileSize, '3.0 MB');
+    });
+  });
+
+  group('Social profile & direct message models', () {
+    test('AppProfile.handleLabel and DirectMessage.isUnread behave cleanly',
+        () {
+      const profile = AppProfile(
+        id: 'u1',
+        displayName: 'Alex Kim',
+        username: 'alexk',
+        statusNote: 'On campus',
+        websiteUrl: 'alexk.dev',
+      );
+      expect(profile.handleLabel, '@alexk');
+      expect(profile.statusNote, 'On campus');
+
+      final unreadMsg = DirectMessage(
+        id: 'm1',
+        senderId: 'u2',
+        recipientId: 'u1',
+        body: 'Hey!',
+        createdAt: DateTime(2026, 12, 12),
+      );
+      expect(unreadMsg.isUnread, isTrue);
+
+      final readMsg = unreadMsg.copyWith(readAt: DateTime(2026, 12, 12, 1));
+      expect(readMsg.isUnread, isFalse);
     });
   });
 }

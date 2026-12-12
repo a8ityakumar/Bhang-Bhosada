@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../../../data/repositories/auth_repository.dart';
+import '../../../../data/repositories/chat_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../core/widgets/floating_pill_dock.dart';
 import '../../../core/widgets/liquid_glass.dart';
 import '../../auth/views/auth_sheet.dart';
+import '../../chats/view_models/chats_view_model.dart';
+import '../../chats/views/chats_page.dart';
 import '../../composer/views/composer_sheet.dart';
 import '../../explore/views/explore_page.dart';
 import '../../feed/view_models/feed_view_model.dart';
@@ -20,16 +23,20 @@ class HomeShell extends StatefulWidget {
     required this.authRepository,
     required this.profileRepository,
     required this.feedRepository,
+    required this.chatRepository,
   });
 
   /// Repository managing auth sessions.
   final AuthRepository authRepository;
 
-  /// Repository managing user profiles.
+  /// Repository managing user profiles and followers.
   final ProfileRepository profileRepository;
 
   /// Repository managing posts, uploads, likes, bookmarks, and comments.
   final FeedRepository feedRepository;
+
+  /// Repository managing direct message conversations.
+  final ChatRepository chatRepository;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -37,27 +44,10 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   late final FeedViewModel _feedViewModel;
+  late final ChatsViewModel _chatsViewModel;
   late final PageController _pageController;
   int _selectedIndex = 0;
   bool _quickMenuOpen = false;
-
-  static const List<DockDestination> _destinations = <DockDestination>[
-    DockDestination(
-      label: 'Home',
-      icon: Icons.home_outlined,
-      selectedIcon: Icons.home_rounded,
-    ),
-    DockDestination(
-      label: 'Search',
-      icon: Icons.search_rounded,
-      selectedIcon: Icons.search_rounded,
-    ),
-    DockDestination(
-      label: 'Space',
-      icon: Icons.person_outline_rounded,
-      selectedIcon: Icons.person_rounded,
-    ),
-  ];
 
   @override
   void initState() {
@@ -66,6 +56,12 @@ class _HomeShellState extends State<HomeShell> {
     _feedViewModel = FeedViewModel(
       feedRepository: widget.feedRepository,
       authRepository: widget.authRepository,
+      profileRepository: widget.profileRepository,
+    )..initialize();
+    _chatsViewModel = ChatsViewModel(
+      chatRepository: widget.chatRepository,
+      profileRepository: widget.profileRepository,
+      authRepository: widget.authRepository,
     )..initialize();
   }
 
@@ -73,6 +69,7 @@ class _HomeShellState extends State<HomeShell> {
   void dispose() {
     _pageController.dispose();
     _feedViewModel.dispose();
+    _chatsViewModel.dispose();
     super.dispose();
   }
 
@@ -121,14 +118,27 @@ class _HomeShellState extends State<HomeShell> {
         viewModel: _feedViewModel,
         feedRepository: widget.feedRepository,
         authRepository: widget.authRepository,
+        profileRepository: widget.profileRepository,
+        chatRepository: widget.chatRepository,
         onEnsureSignedIn: _ensureSignedIn,
         onOpenExplore: () => _selectTab(1),
-        onOpenProfileTab: () => _selectTab(2),
+        onOpenProfileTab: () => _selectTab(3),
       ),
       ExplorePage(
         viewModel: _feedViewModel,
         feedRepository: widget.feedRepository,
         authRepository: widget.authRepository,
+        profileRepository: widget.profileRepository,
+        chatRepository: widget.chatRepository,
+        onEnsureSignedIn: _ensureSignedIn,
+      ),
+      ChatsPage(
+        viewModel: _chatsViewModel,
+        chatRepository: widget.chatRepository,
+        authRepository: widget.authRepository,
+        profileRepository: widget.profileRepository,
+        feedRepository: widget.feedRepository,
+        feedViewModel: _feedViewModel,
         onEnsureSignedIn: _ensureSignedIn,
       ),
       ProfilePage(
@@ -136,6 +146,7 @@ class _HomeShellState extends State<HomeShell> {
         profileRepository: widget.profileRepository,
         feedRepository: widget.feedRepository,
         feedViewModel: _feedViewModel,
+        chatRepository: widget.chatRepository,
       ),
     ];
 
@@ -167,15 +178,43 @@ class _HomeShellState extends State<HomeShell> {
               left: 0,
               right: 0,
               bottom: 0,
-              child: FloatingPillDock(
-                destinations: _destinations,
-                selectedIndex: _selectedIndex,
-                onSelect: _selectTab,
-                quickMenuOpen: _quickMenuOpen,
-                onToggleQuickMenu: () {
-                  setState(() => _quickMenuOpen = !_quickMenuOpen);
+              child: ListenableBuilder(
+                listenable: _chatsViewModel,
+                builder: (context, _) {
+                  final destinations = <DockDestination>[
+                    const DockDestination(
+                      label: 'Home',
+                      icon: Icons.home_outlined,
+                      selectedIcon: Icons.home_rounded,
+                    ),
+                    const DockDestination(
+                      label: 'Search',
+                      icon: Icons.search_rounded,
+                      selectedIcon: Icons.search_rounded,
+                    ),
+                    DockDestination(
+                      label: 'Chats',
+                      icon: Icons.chat_bubble_outline_rounded,
+                      selectedIcon: Icons.chat_bubble_rounded,
+                      badgeCount: _chatsViewModel.totalUnreadCount,
+                    ),
+                    const DockDestination(
+                      label: 'Space',
+                      icon: Icons.person_outline_rounded,
+                      selectedIcon: Icons.person_rounded,
+                    ),
+                  ];
+                  return FloatingPillDock(
+                    destinations: destinations,
+                    selectedIndex: _selectedIndex,
+                    onSelect: _selectTab,
+                    quickMenuOpen: _quickMenuOpen,
+                    onToggleQuickMenu: () {
+                      setState(() => _quickMenuOpen = !_quickMenuOpen);
+                    },
+                    onQuickAction: _handleQuickAction,
+                  );
                 },
-                onQuickAction: _handleQuickAction,
               ),
             ),
           ],

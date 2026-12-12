@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../data/repositories/auth_repository.dart';
+import '../../../../data/repositories/chat_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
+import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
@@ -20,6 +22,8 @@ class ExplorePage extends StatefulWidget {
     required this.feedRepository,
     required this.authRepository,
     required this.onEnsureSignedIn,
+    this.profileRepository,
+    this.chatRepository,
   });
 
   /// Shared feed view model powering search and filter state.
@@ -33,6 +37,12 @@ class ExplorePage extends StatefulWidget {
 
   /// Prompts the user to sign in when a protected action is tapped.
   final Future<bool> Function() onEnsureSignedIn;
+
+  /// Optional repository forwarded to author profiles for follow actions.
+  final ProfileRepository? profileRepository;
+
+  /// Optional repository forwarded to author profiles for direct messages.
+  final ChatRepository? chatRepository;
 
   @override
   State<ExplorePage> createState() => _ExplorePageState();
@@ -119,6 +129,8 @@ class _ExplorePageState extends State<ExplorePage> {
           feedRepository: widget.feedRepository,
           authRepository: widget.authRepository,
           feedViewModel: widget.viewModel,
+          profileRepository: widget.profileRepository,
+          chatRepository: widget.chatRepository,
           onEnsureSignedIn: widget.onEnsureSignedIn,
         ),
       ),

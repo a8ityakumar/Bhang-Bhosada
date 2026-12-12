@@ -2,12 +2,13 @@ import 'dart:typed_data';
 
 import 'package:mime/mime.dart';
 import 'package:path/path.dart' as p;
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../domain/models/app_profile.dart';
 import '../models/profile_api_model.dart';
 import '../services/supabase_service.dart';
 
-/// Repository responsible for loading and updating member profiles.
+/// Repository responsible for member profiles and follower relationships.
 class ProfileRepository {
   /// Creates a [ProfileRepository].
   ProfileRepository({required SupabaseService supabaseService})
@@ -22,12 +23,22 @@ class ProfileRepository {
     return ProfileApiModel.fromJson(json).toDomain();
   }
 
+  /// Loads recent member profiles for discovery and starting new chats.
+  Future<List<AppProfile>> getAllProfiles({int limit = 100}) async {
+    final rows = await _service.fetchAllProfiles(limit: limit);
+    return rows
+        .map((row) => ProfileApiModel.fromJson(row).toDomain())
+        .toList(growable: false);
+  }
+
   /// Updates the signed-in user's profile details and returns the saved [AppProfile].
   Future<AppProfile> saveProfile({
     required String userId,
     required String displayName,
     required String campusTag,
     String bio = '',
+    String? statusNote,
+    String? websiteUrl,
     String? username,
     Uint8List? avatarBytes,
     String? avatarFileName,
@@ -50,9 +61,74 @@ class ProfileRepository {
       displayName: displayName,
       campusTag: campusTag,
       bio: bio,
+      statusNote: statusNote,
+      websiteUrl: websiteUrl,
       username: username,
       avatarUrl: avatarUrl,
     );
     return ProfileApiModel.fromJson(json).toDomain();
+  }
+
+  /// Saves the floating Instagram-style status note on [userId]'s avatar.
+  Future<AppProfile> saveStatusNote({
+    required String userId,
+    required String statusNote,
+  }) async {
+    final json = await _service.updateStatusNote(
+      userId: userId,
+      statusNote: statusNote,
+    );
+    return ProfileApiModel.fromJson(json).toDomain();
+  }
+
+  /// Returns the user IDs that [userId] follows.
+  Future<Set<String>> getFollowingIds(String userId) async {
+    final ids = await _service.fetchFollowingIds(userId);
+    return ids.toSet();
+  }
+
+  /// Returns the user IDs that follow [userId].
+  Future<Set<String>> getFollowerIds(String userId) async {
+    final ids = await _service.fetchFollowerIds(userId);
+    return ids.toSet();
+  }
+
+  /// Loads follower [AppProfile]s for [userId].
+  Future<List<AppProfile>> getFollowerProfiles(String userId) async {
+    final ids = await _service.fetchFollowerIds(userId);
+    if (ids.isEmpty) return const <AppProfile>[];
+    final rows = await _service.fetchProfilesByIds(ids);
+    return rows
+        .map((row) => ProfileApiModel.fromJson(row).toDomain())
+        .toList(growable: false);
+  }
+
+  /// Loads [AppProfile]s that [userId] is following.
+  Future<List<AppProfile>> getFollowingProfiles(String userId) async {
+    final ids = await _service.fetchFollowingIds(userId);
+    if (ids.isEmpty) return const <AppProfile>[];
+    final rows = await _service.fetchProfilesByIds(ids);
+    return rows
+        .map((row) => ProfileApiModel.fromJson(row).toDomain())
+        .toList(growable: false);
+  }
+
+  /// Follows [targetUserId] as the currently signed-in user.
+  Future<void> followUser(String targetUserId) async {
+    final myId = _service.currentUser?.id;
+    if (myId == null || myId == targetUserId) return;
+    await _service.followUser(followerId: myId, followingId: targetUserId);
+  }
+
+  /// Unfollows [targetUserId] as the currently signed-in user.
+  Future<void> unfollowUser(String targetUserId) async {
+    final myId = _service.currentUser?.id;
+    if (myId == null) return;
+    await _service.unfollowUser(followerId: myId, followingId: targetUserId);
+  }
+
+  /// Subscribes to live changes on `public.follows`.
+  RealtimeChannel watchFollowChanges(void Function() onChanged) {
+    return _service.subscribeToFollowChanges(onChanged);
   }
 }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../data/repositories/auth_repository.dart';
+import '../../../../data/repositories/chat_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
+import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
@@ -24,6 +26,8 @@ class FeedPage extends StatelessWidget {
     required this.onEnsureSignedIn,
     required this.onOpenExplore,
     required this.onOpenProfileTab,
+    this.profileRepository,
+    this.chatRepository,
   });
 
   /// Shared view model holding feed state.
@@ -43,6 +47,12 @@ class FeedPage extends StatelessWidget {
 
   /// Navigates to the Profile tab.
   final VoidCallback onOpenProfileTab;
+
+  /// Optional repository forwarded to author profile screens for follow actions.
+  final ProfileRepository? profileRepository;
+
+  /// Optional repository forwarded to author profile screens for direct chats.
+  final ChatRepository? chatRepository;
 
   static const List<MediaKind?> _filters = <MediaKind?>[
     null,
@@ -119,6 +129,8 @@ class FeedPage extends StatelessWidget {
           feedRepository: feedRepository,
           authRepository: authRepository,
           feedViewModel: viewModel,
+          profileRepository: profileRepository,
+          chatRepository: chatRepository,
           onEnsureSignedIn: onEnsureSignedIn,
         ),
       ),
@@ -198,6 +210,26 @@ class FeedPage extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
+                        LiquidPillChip(
+                          icon: Icons.public_rounded,
+                          label: 'For You',
+                          selected: !viewModel.followingOnly,
+                          onTap: () => viewModel.setFollowingOnly(false),
+                        ),
+                        const SizedBox(width: 8),
+                        LiquidPillChip(
+                          icon: Icons.people_outline_rounded,
+                          label: 'Following',
+                          selected: viewModel.followingOnly,
+                          onTap: () async {
+                            if (!viewModel.isSignedIn &&
+                                !await onEnsureSignedIn()) {
+                              return;
+                            }
+                            viewModel.setFollowingOnly(true);
+                          },
+                        ),
+                        const SizedBox(width: 10),
                         for (var i = 0; i < _filters.length; i++) ...[
                           if (i > 0) const SizedBox(width: 8),
                           LiquidPillChip(
@@ -344,12 +376,21 @@ class FeedPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Tap the composer bar above or + in the dock to upload anything.',
+                        viewModel.followingOnly
+                            ? 'Follow creators from the feed or Search to see their uploads here.'
+                            : 'Tap the composer bar above or + in the dock to upload anything.',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
+                      if (viewModel.followingOnly) ...[
+                        const SizedBox(height: 14),
+                        OutlinedButton(
+                          onPressed: () => viewModel.setFollowingOnly(false),
+                          child: const Text('Switch to For You'),
+                        ),
+                      ],
                     ],
                   ),
                 ),

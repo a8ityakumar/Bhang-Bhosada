@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/supabase_config.dart';
 import 'data/repositories/auth_repository.dart';
+import 'data/repositories/chat_repository.dart';
 import 'data/repositories/feed_repository.dart';
 import 'data/repositories/profile_repository.dart';
 import 'data/services/supabase_service.dart';
@@ -24,12 +25,14 @@ Future<void> main() async {
   final authRepository = AuthRepository(supabaseService: supabaseService);
   final profileRepository = ProfileRepository(supabaseService: supabaseService);
   final feedRepository = FeedRepository(supabaseService: supabaseService);
+  final chatRepository = ChatRepository(supabaseService: supabaseService);
 
   runApp(
     OpenCampusApp(
       authRepository: authRepository,
       profileRepository: profileRepository,
       feedRepository: feedRepository,
+      chatRepository: chatRepository,
     ),
   );
 }
@@ -42,6 +45,7 @@ class OpenCampusApp extends StatefulWidget {
     required this.authRepository,
     required this.profileRepository,
     required this.feedRepository,
+    required this.chatRepository,
   });
 
   /// Repository handling user sessions.
@@ -52,6 +56,9 @@ class OpenCampusApp extends StatefulWidget {
 
   /// Repository handling posts, universal uploads, likes, bookmarks, and comments.
   final FeedRepository feedRepository;
+
+  /// Repository handling real-time direct messages.
+  final ChatRepository chatRepository;
 
   @override
   State<OpenCampusApp> createState() => _OpenCampusAppState();
@@ -98,6 +105,7 @@ class _OpenCampusAppState extends State<OpenCampusApp> {
                 authRepository: widget.authRepository,
                 profileRepository: widget.profileRepository,
                 feedRepository: widget.feedRepository,
+                chatRepository: widget.chatRepository,
               )
             : WelcomeAuthPage(
                 key: const ValueKey<String>('welcome-auth'),
