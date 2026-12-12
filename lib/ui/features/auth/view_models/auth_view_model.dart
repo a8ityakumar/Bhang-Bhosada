@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../data/repositories/auth_repository.dart';
+import '../../../../data/repositories/auth_repository.dart';
 
 /// ViewModel managing email and Google sign-in interactions.
 class AuthViewModel extends ChangeNotifier {

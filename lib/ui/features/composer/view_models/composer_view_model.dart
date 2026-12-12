@@ -5,9 +5,9 @@ import 'package:mime/mime.dart';
 import 'package:path/path.dart' as p;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../data/repositories/feed_repository.dart';
-import '../../../domain/models/media_kind.dart';
-import '../../../domain/models/post.dart';
+import '../../../../data/repositories/feed_repository.dart';
+import '../../../../domain/models/media_kind.dart';
+import '../../../../domain/models/post.dart';
 
 /// Selected attachment payload prepared for upload.
 @immutable

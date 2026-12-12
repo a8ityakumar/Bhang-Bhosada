@@ -74,6 +74,7 @@ abstract final class AppTheme {
   }) {
     return ThemeData(
       useMaterial3: true,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       colorScheme: scheme,
       scaffoldBackgroundColor: scaffoldBg,
       appBarTheme: AppBarTheme(
@@ -136,9 +137,6 @@ abstract final class AppTheme {
           minimumSize: const Size(48, 48),
           tapTargetSize: MaterialTapTargetSize.padded,
         ),
-      ),
-      chipTheme: const ChipThemeData(
-        materialTapTargetSize: MaterialTapTargetSize.padded,
       ),
     );
   }

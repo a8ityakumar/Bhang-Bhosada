@@ -3,9 +3,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../data/repositories/auth_repository.dart';
-import '../../../data/repositories/profile_repository.dart';
-import '../../../domain/models/app_profile.dart';
+import '../../../../data/repositories/auth_repository.dart';
+import '../../../../data/repositories/profile_repository.dart';
+import '../../../../domain/models/app_profile.dart';
 
 /// ViewModel managing the signed-in user's profile editing and sign-out flow.
 class ProfileViewModel extends ChangeNotifier {
