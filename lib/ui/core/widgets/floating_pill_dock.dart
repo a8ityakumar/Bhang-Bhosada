@@ -1,6 +1,6 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
+
+import 'liquid_glass.dart';
 
 /// Destination descriptor for a tab inside [FloatingPillDock].
 @immutable
@@ -37,7 +37,7 @@ enum DockQuickAction {
   file,
 }
 
-/// Floating glassmorphic pill dock with fluid tab transitions and an expandable
+/// Floating liquid-glass pill dock with fluid tab transitions and an expandable
 /// quick-upload action tray.
 class FloatingPillDock extends StatelessWidget {
   /// Creates a [FloatingPillDock].
@@ -51,7 +51,7 @@ class FloatingPillDock extends StatelessWidget {
     required this.onQuickAction,
   });
 
-  /// The primary navigation tabs (e.g. Home, Search, Profile).
+  /// The primary navigation tabs (e.g. Home, Search, Space).
   final List<DockDestination> destinations;
 
   /// Index of the currently active tab.
@@ -73,10 +73,7 @@ class FloatingPillDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final glassBg = theme.colorScheme.surface.withValues(
-      alpha: isDark ? 0.88 : 0.92,
-    );
-    final shadowColor = Colors.black.withValues(alpha: isDark ? 0.45 : 0.10);
+    final shadowColor = Colors.black.withValues(alpha: isDark ? 0.45 : 0.12);
 
     return SafeArea(
       top: false,
@@ -87,8 +84,6 @@ class FloatingPillDock extends StatelessWidget {
           children: [
             _QuickUploadTray(
               isOpen: quickMenuOpen,
-              glassBg: glassBg,
-              shadowColor: shadowColor,
               onAction: onQuickAction,
             ),
             Center(
@@ -98,38 +93,20 @@ class FloatingPillDock extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Flexible(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(32),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                          child: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: glassBg,
-                              borderRadius: BorderRadius.circular(32),
-                              border: Border.all(
-                                color: theme.colorScheme.outlineVariant,
+                      child: LiquidGlassSurface(
+                        borderRadius: 34,
+                        blurSigma: 24,
+                        padding: const EdgeInsets.all(6),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (var i = 0; i < destinations.length; i++)
+                              _DockTabItem(
+                                destination: destinations[i],
+                                selected: i == selectedIndex,
+                                onTap: () => onSelect(i),
                               ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: shadowColor,
-                                  blurRadius: 24,
-                                  offset: const Offset(0, 10),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                for (var i = 0; i < destinations.length; i++)
-                                  _DockTabItem(
-                                    destination: destinations[i],
-                                    selected: i == selectedIndex,
-                                    onTap: () => onSelect(i),
-                                  ),
-                              ],
-                            ),
-                          ),
+                          ],
                         ),
                       ),
                     ),
@@ -177,7 +154,7 @@ class _DockTabItem extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(28),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 280),
             curve: Curves.easeOutCubic,
@@ -188,7 +165,7 @@ class _DockTabItem extends StatelessWidget {
             ),
             decoration: BoxDecoration(
               color: selected ? activeBg : Colors.transparent,
-              borderRadius: BorderRadius.circular(26),
+              borderRadius: BorderRadius.circular(28),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -242,8 +219,9 @@ class _DockActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final bgColor = isOpen
-        ? theme.colorScheme.surface
+        ? theme.colorScheme.surface.withValues(alpha: isDark ? 0.82 : 0.92)
         : theme.colorScheme.primary;
     final fgColor = isOpen
         ? theme.colorScheme.onSurface
@@ -257,9 +235,11 @@ class _DockActionButton extends StatelessWidget {
       child: Material(
         color: bgColor,
         shape: CircleBorder(
-          side: isOpen
-              ? BorderSide(color: theme.colorScheme.outlineVariant)
-              : BorderSide.none,
+          side: BorderSide(
+            color: isOpen
+                ? theme.colorScheme.outlineVariant
+                : Colors.white.withValues(alpha: isDark ? 0.16 : 0.25),
+          ),
         ),
         elevation: 0,
         child: InkWell(
@@ -268,14 +248,14 @@ class _DockActionButton extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 240),
             curve: Curves.easeOutCubic,
-            width: 56,
-            height: 56,
+            width: 58,
+            height: 58,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
                   color: shadowColor,
-                  blurRadius: 18,
+                  blurRadius: 20,
                   offset: const Offset(0, 8),
                 ),
               ],
@@ -298,80 +278,53 @@ class _DockActionButton extends StatelessWidget {
 class _QuickUploadTray extends StatelessWidget {
   const _QuickUploadTray({
     required this.isOpen,
-    required this.glassBg,
-    required this.shadowColor,
     required this.onAction,
   });
 
   final bool isOpen;
-  final Color glassBg;
-  final Color shadowColor;
   final ValueChanged<DockQuickAction> onAction;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return AnimatedSize(
       duration: const Duration(milliseconds: 260),
       curve: Curves.easeOutCubic,
       child: isOpen
           ? Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: AnimatedOpacity(
-                opacity: 1.0,
-                duration: const Duration(milliseconds: 220),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(24),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: glassBg,
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                          color: theme.colorScheme.outlineVariant,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: shadowColor,
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      child: Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          _QuickPill(
-                            icon: Icons.edit_note_rounded,
-                            label: 'Note',
-                            onTap: () => onAction(DockQuickAction.note),
-                          ),
-                          _QuickPill(
-                            icon: Icons.image_outlined,
-                            label: 'Photo',
-                            onTap: () => onAction(DockQuickAction.photo),
-                          ),
-                          _QuickPill(
-                            icon: Icons.videocam_outlined,
-                            label: 'Video',
-                            onTap: () => onAction(DockQuickAction.video),
-                          ),
-                          _QuickPill(
-                            icon: Icons.attach_file_rounded,
-                            label: 'Any File',
-                            onTap: () => onAction(DockQuickAction.file),
-                          ),
-                        ],
-                      ),
+              child: LiquidGlassSurface(
+                borderRadius: 26,
+                blurSigma: 22,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _QuickPill(
+                      icon: Icons.edit_note_rounded,
+                      label: 'Note',
+                      onTap: () => onAction(DockQuickAction.note),
                     ),
-                  ),
+                    _QuickPill(
+                      icon: Icons.image_outlined,
+                      label: 'Photo',
+                      onTap: () => onAction(DockQuickAction.photo),
+                    ),
+                    _QuickPill(
+                      icon: Icons.videocam_outlined,
+                      label: 'Video',
+                      onTap: () => onAction(DockQuickAction.video),
+                    ),
+                    _QuickPill(
+                      icon: Icons.attach_file_rounded,
+                      label: 'Any File',
+                      onTap: () => onAction(DockQuickAction.file),
+                    ),
+                  ],
                 ),
               ),
             )

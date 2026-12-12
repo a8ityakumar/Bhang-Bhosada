@@ -8,6 +8,7 @@ import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
+import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../auth/views/auth_sheet.dart';
 import '../../feed/view_models/feed_view_model.dart';
@@ -15,7 +16,7 @@ import '../../feed/views/post_card.dart';
 import '../../feed/views/post_detail_sheet.dart';
 import '../view_models/profile_view_model.dart';
 
-/// Profile & Saved hub showing member identity, uploaded posts, and saved items.
+/// Liquid-glass Profile & Saved hub showing member identity, uploads, and bookmarks.
 class ProfilePage extends StatefulWidget {
   /// Creates a [ProfilePage].
   const ProfilePage({
@@ -246,11 +247,13 @@ class _ProfilePageState extends State<ProfilePage> {
       builder: (context, _) {
         if (!_viewModel.isSignedIn) {
           return Scaffold(
-            appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            extendBodyBehindAppBar: true,
+            appBar: LiquidGlassAppBar(
               title: Semantics(
                 header: true,
                 child: Text(
-                  'Profile',
+                  'Space',
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.4,
@@ -258,13 +261,14 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               ),
             ),
-            body: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Card(
-                    child: Padding(
+            body: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 110),
+                    child: LiquidGlassSurface(
+                      borderRadius: 24,
                       padding: const EdgeInsets.all(24),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -294,7 +298,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Sign in to upload files, manage your college/community profile, and save posts.',
+                            'Sign in to upload files, customize your profile, and keep saved posts.',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -323,11 +327,13 @@ class _ProfilePageState extends State<ProfilePage> {
             _selectedSegment == 0 ? _viewModel.myPosts : _viewModel.savedPosts;
 
         return Scaffold(
-          appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          extendBodyBehindAppBar: true,
+          appBar: LiquidGlassAppBar(
             title: Semantics(
               header: true,
               child: Text(
-                'Profile',
+                'Space',
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.4,
@@ -341,22 +347,24 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ],
           ),
-          body: _viewModel.isLoading
-              ? const Center(
-                  child: CircularProgressIndicator(
-                    semanticsLabel: 'Loading profile',
-                  ),
-                )
-              : Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 640),
-                    child: RefreshIndicator(
-                      onRefresh: _viewModel.load,
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 112),
-                        children: [
-                          Card(
-                            child: Padding(
+          body: SafeArea(
+            bottom: false,
+            child: _viewModel.isLoading
+                ? const Center(
+                    child: CircularProgressIndicator(
+                      semanticsLabel: 'Loading profile',
+                    ),
+                  )
+                : Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 640),
+                      child: RefreshIndicator(
+                        onRefresh: _viewModel.load,
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 118),
+                          children: [
+                            LiquidGlassSurface(
+                              borderRadius: 24,
                               padding: const EdgeInsets.all(20),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -461,51 +469,63 @@ class _ProfilePageState extends State<ProfilePage> {
                                 ],
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 16),
-                          SegmentedButton<int>(
-                            segments: const <ButtonSegment<int>>[
-                              ButtonSegment<int>(
-                                value: 0,
-                                icon: Icon(Icons.upload_file_rounded, size: 18),
-                                label: Text('My Uploads'),
+                            const SizedBox(height: 14),
+                            LiquidGlassSurface(
+                              borderRadius: 20,
+                              padding: const EdgeInsets.all(6),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: LiquidPillChip(
+                                      icon: Icons.upload_file_rounded,
+                                      label: 'My Uploads',
+                                      selected: _selectedSegment == 0,
+                                      onTap: () =>
+                                          setState(() => _selectedSegment = 0),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: LiquidPillChip(
+                                      icon: Icons.bookmark_outline_rounded,
+                                      label: 'Saved',
+                                      selected: _selectedSegment == 1,
+                                      onTap: () =>
+                                          setState(() => _selectedSegment = 1),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              ButtonSegment<int>(
-                                value: 1,
-                                icon: Icon(Icons.bookmark_outline_rounded,
-                                    size: 18),
-                                label: Text('Saved'),
-                              ),
-                            ],
-                            selected: <int>{_selectedSegment},
-                            onSelectionChanged: (selection) {
-                              setState(() => _selectedSegment = selection.first);
-                            },
-                          ),
-                          const SizedBox(height: 14),
-                          if (activePosts.isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 36),
-                              child: Text(
-                                _selectedSegment == 0
-                                    ? 'You have not uploaded anything yet.'
-                                    : 'No saved posts yet. Tap the bookmark icon on any post to save it here.',
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(height: 14),
+                            if (activePosts.isEmpty)
+                              LiquidGlassSurface(
+                                borderRadius: 20,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 32,
                                 ),
-                              ),
-                            )
-                          else
-                            for (var i = 0; i < activePosts.length; i++) ...[
-                              if (i > 0) const SizedBox(height: 12),
-                              _buildPostCard(activePosts[i]),
-                            ],
-                        ],
+                                child: Text(
+                                  _selectedSegment == 0
+                                      ? 'You have not uploaded anything yet.'
+                                      : 'No saved posts yet. Tap the bookmark icon on any post to save it here.',
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              )
+                            else
+                              for (var i = 0; i < activePosts.length; i++) ...[
+                                if (i > 0) const SizedBox(height: 12),
+                                _buildPostCard(activePosts[i]),
+                              ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
+          ),
         );
       },
     );

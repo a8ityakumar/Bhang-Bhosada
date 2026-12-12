@@ -1,9 +1,11 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../domain/models/media_kind.dart';
 
-/// Minimalist attachment card for videos, audio, PDFs, notes, and any file.
+/// Liquid-glass attachment card for videos, audio, PDFs, notes, and any file.
 class FileAttachmentCard extends StatelessWidget {
   /// Creates a [FileAttachmentCard].
   const FileAttachmentCard({
@@ -59,6 +61,7 @@ class FileAttachmentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final extBadge = _extensionBadge();
     final metaParts = <String>[
       extBadge,
@@ -69,6 +72,10 @@ class FileAttachmentCard extends StatelessWidget {
       return _buildVideoBanner(theme, metaParts);
     }
 
+    final surfaceColor = theme.colorScheme.surfaceContainerLowest.withValues(
+      alpha: isDark ? 0.78 : 0.88,
+    );
+
     final cardContent = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       child: Row(
@@ -78,8 +85,15 @@ class FileAttachmentCard extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
+                color: theme.colorScheme.surface.withValues(
+                  alpha: isDark ? 0.65 : 0.90,
+                ),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.12)
+                      : Colors.white.withValues(alpha: 0.95),
+                ),
               ),
               child: Icon(_iconForKind(mediaKind), size: 22),
             ),
@@ -119,12 +133,17 @@ class FileAttachmentCard extends StatelessWidget {
               child: Container(
                 margin: const EdgeInsets.only(left: 8),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
+                  horizontal: 11,
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest,
+                  color: theme.colorScheme.surface.withValues(
+                    alpha: isDark ? 0.72 : 0.92,
+                  ),
                   borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: theme.colorScheme.outlineVariant,
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -132,7 +151,7 @@ class FileAttachmentCard extends StatelessWidget {
                     Text(
                       'Open',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -145,18 +164,24 @@ class FileAttachmentCard extends StatelessWidget {
       ),
     );
 
-    final material = Material(
-      color: theme.colorScheme.surfaceContainerLowest,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: cardContent,
+    final material = ClipRRect(
+      borderRadius: BorderRadius.circular(15),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Material(
+          color: surfaceColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(15),
+            side: BorderSide(color: theme.colorScheme.outlineVariant),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(15),
+              child: cardContent,
+            ),
+          ),
         ),
       ),
     );
@@ -174,7 +199,7 @@ class FileAttachmentCard extends StatelessWidget {
 
   Widget _buildVideoBanner(ThemeData theme, List<String> metaParts) {
     final isDark = theme.brightness == Brightness.dark;
-    final bannerBg = isDark ? const Color(0xFF1D202B) : const Color(0xFF181A22);
+    final bannerBg = isDark ? const Color(0xFF1A1E2B) : const Color(0xFF161923);
 
     return Semantics(
       button: true,
@@ -182,10 +207,13 @@ class FileAttachmentCard extends StatelessWidget {
       label: 'Play video $fileName, ${metaParts.join(', ')}',
       child: Material(
         color: bannerBg,
-        borderRadius: BorderRadius.circular(14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
+        ),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
             child: Row(
@@ -194,8 +222,11 @@ class FileAttachmentCard extends StatelessWidget {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.14),
+                    color: Colors.white.withValues(alpha: 0.16),
                     shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.24),
+                    ),
                   ),
                   child: const Icon(
                     Icons.play_arrow_rounded,

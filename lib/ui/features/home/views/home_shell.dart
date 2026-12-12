@@ -4,6 +4,7 @@ import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../core/widgets/floating_pill_dock.dart';
+import '../../../core/widgets/liquid_glass.dart';
 import '../../auth/views/auth_sheet.dart';
 import '../../composer/views/composer_sheet.dart';
 import '../../explore/views/explore_page.dart';
@@ -11,7 +12,7 @@ import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/feed_page.dart';
 import '../../profile/views/profile_page.dart';
 
-/// Root shell with fluid swipeable pages and a multi-purpose floating pill dock.
+/// Root shell with ambient liquid-glass canvas, swipeable pages, and floating pill dock.
 class HomeShell extends StatefulWidget {
   /// Creates a [HomeShell].
   const HomeShell({
@@ -140,43 +141,45 @@ class _HomeShellState extends State<HomeShell> {
 
     return Scaffold(
       extendBody: true,
-      body: Stack(
-        children: [
-          PageView(
-            controller: _pageController,
-            onPageChanged: (index) {
-              if (_selectedIndex != index || _quickMenuOpen) {
-                setState(() {
-                  _selectedIndex = index;
-                  _quickMenuOpen = false;
-                });
-              }
-            },
-            children: pages,
-          ),
-          if (_quickMenuOpen)
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: () => setState(() => _quickMenuOpen = false),
+      body: LiquidBackground(
+        child: Stack(
+          children: [
+            PageView(
+              controller: _pageController,
+              onPageChanged: (index) {
+                if (_selectedIndex != index || _quickMenuOpen) {
+                  setState(() {
+                    _selectedIndex = index;
+                    _quickMenuOpen = false;
+                  });
+                }
+              },
+              children: pages,
+            ),
+            if (_quickMenuOpen)
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () => setState(() => _quickMenuOpen = false),
+                ),
+              ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: FloatingPillDock(
+                destinations: _destinations,
+                selectedIndex: _selectedIndex,
+                onSelect: _selectTab,
+                quickMenuOpen: _quickMenuOpen,
+                onToggleQuickMenu: () {
+                  setState(() => _quickMenuOpen = !_quickMenuOpen);
+                },
+                onQuickAction: _handleQuickAction,
               ),
             ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: FloatingPillDock(
-              destinations: _destinations,
-              selectedIndex: _selectedIndex,
-              onSelect: _selectTab,
-              quickMenuOpen: _quickMenuOpen,
-              onToggleQuickMenu: () {
-                setState(() => _quickMenuOpen = !_quickMenuOpen);
-              },
-              onQuickAction: _handleQuickAction,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

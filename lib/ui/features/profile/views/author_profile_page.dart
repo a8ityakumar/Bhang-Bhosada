@@ -5,6 +5,7 @@ import '../../../../data/repositories/feed_repository.dart';
 import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
+import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/post_card.dart';
@@ -49,106 +50,118 @@ class AuthorProfilePage extends StatelessWidget {
             .toList(growable: false);
 
         return Scaffold(
-          appBar: AppBar(
+          extendBodyBehindAppBar: true,
+          appBar: LiquidGlassAppBar(
             title: Semantics(
               header: true,
-              child: Text(author.primaryLabel),
+              child: Text(
+                author.primaryLabel,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ),
-          body: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                children: [
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              UserAvatar(
-                                name: author.primaryLabel,
-                                avatarUrl: author.avatarUrl,
-                                radius: 32,
-                                decorative: true,
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      author.primaryLabel,
-                                      style:
-                                          theme.textTheme.titleMedium?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    if (author.username != null &&
-                                        author.username!.trim().isNotEmpty)
+          body: LiquidBackground(
+            child: SafeArea(
+              bottom: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                    children: [
+                      LiquidGlassSurface(
+                        borderRadius: 22,
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                UserAvatar(
+                                  name: author.primaryLabel,
+                                  avatarUrl: author.avatarUrl,
+                                  radius: 32,
+                                  decorative: true,
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
                                       Text(
-                                        '@${author.username}',
-                                        style:
-                                            theme.textTheme.bodySmall?.copyWith(
-                                          color: theme
-                                              .colorScheme.onSurfaceVariant,
+                                        author.primaryLabel,
+                                        style: theme.textTheme.titleMedium
+                                            ?.copyWith(
+                                          fontWeight: FontWeight.w700,
                                         ),
                                       ),
-                                    if (author.campusTag.trim().isNotEmpty) ...[
-                                      const SizedBox(height: 6),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 3,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: theme.colorScheme
-                                              .surfaceContainerHighest,
-                                          borderRadius:
-                                              BorderRadius.circular(999),
-                                        ),
-                                        child: Text(
-                                          author.campusTag.trim(),
-                                          style: theme.textTheme.labelSmall
+                                      if (author.username != null &&
+                                          author.username!.trim().isNotEmpty)
+                                        Text(
+                                          '@${author.username}',
+                                          style: theme.textTheme.bodySmall
                                               ?.copyWith(
-                                            fontWeight: FontWeight.w600,
+                                            color: theme
+                                                .colorScheme.onSurfaceVariant,
                                           ),
                                         ),
-                                      ),
+                                      if (author.campusTag.trim().isNotEmpty)
+                                        ...[
+                                          const SizedBox(height: 6),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 3,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: theme.colorScheme
+                                                  .surfaceContainerHighest,
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                            ),
+                                            child: Text(
+                                              author.campusTag.trim(),
+                                              style: theme.textTheme.labelSmall
+                                                  ?.copyWith(
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                     ],
-                                  ],
+                                  ),
                                 ),
+                              ],
+                            ),
+                            if (author.bio.trim().isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              Text(
+                                author.bio.trim(),
+                                style: theme.textTheme.bodyMedium,
                               ),
                             ],
-                          ),
-                          if (author.bio.trim().isNotEmpty) ...[
                             const SizedBox(height: 12),
                             Text(
-                              author.bio.trim(),
-                              style: theme.textTheme.bodyMedium,
+                              '${authorPosts.length} ${authorPosts.length == 1 ? 'upload' : 'uploads'}',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ],
-                          const SizedBox(height: 12),
-                          Text(
-                            '${authorPosts.length} ${authorPosts.length == 1 ? 'upload' : 'uploads'}',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 16),
+                      for (var i = 0; i < authorPosts.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 12),
+                        _buildCard(context, authorPosts[i]),
+                      ],
+                    ],
                   ),
-                  const SizedBox(height: 16),
-                  for (var i = 0; i < authorPosts.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 12),
-                    _buildCard(context, authorPosts[i]),
-                  ],
-                ],
+                ),
               ),
             ),
           ),

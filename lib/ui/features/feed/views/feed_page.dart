@@ -5,6 +5,7 @@ import '../../../../data/repositories/feed_repository.dart';
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
+import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../composer/views/composer_sheet.dart';
 import '../../profile/views/author_profile_page.dart';
@@ -12,7 +13,7 @@ import '../view_models/feed_view_model.dart';
 import 'post_card.dart';
 import 'post_detail_sheet.dart';
 
-/// Main minimalist social feed screen open to students and everyone.
+/// Main liquid-glass social feed screen open to students and everyone.
 class FeedPage extends StatelessWidget {
   /// Creates a [FeedPage].
   const FeedPage({
@@ -133,7 +134,9 @@ class FeedPage extends StatelessWidget {
       builder: (context, _) {
         final posts = viewModel.posts;
         return Scaffold(
-          appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          extendBodyBehindAppBar: true,
+          appBar: LiquidGlassAppBar(
             title: Semantics(
               header: true,
               child: Row(
@@ -149,7 +152,7 @@ class FeedPage extends StatelessWidget {
                   const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
+                      horizontal: 9,
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
@@ -157,7 +160,7 @@ class FeedPage extends StatelessWidget {
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      'Open',
+                      'Live',
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: theme.colorScheme.onSurfaceVariant,
@@ -173,49 +176,49 @@ class FeedPage extends StatelessWidget {
                 onPressed: onOpenExplore,
                 icon: const Icon(Icons.search_rounded),
               ),
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: TextButton(
-                  onPressed:
-                      viewModel.isSignedIn ? onOpenProfileTab : onEnsureSignedIn,
-                  child: Text(viewModel.isSignedIn ? 'You' : 'Sign In'),
-                ),
+              TextButton(
+                onPressed:
+                    viewModel.isSignedIn ? onOpenProfileTab : onEnsureSignedIn,
+                child: Text(viewModel.isSignedIn ? 'Space' : 'Sign In'),
               ),
             ],
           ),
-          body: Column(
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 4,
-                  ),
-                  child: Row(
-                    children: [
-                      for (var i = 0; i < _filters.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 8),
-                        ChoiceChip(
-                          label: Text(
-                            _filters[i] == null ? 'All' : _filters[i]!.label,
+          body: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                const SizedBox(height: 6),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < _filters.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 8),
+                          LiquidPillChip(
+                            label:
+                                _filters[i] == null ? 'All' : _filters[i]!.label,
+                            selected: viewModel.selectedFilter == _filters[i],
+                            onTap: () => viewModel.setFilter(_filters[i]),
                           ),
-                          selected: viewModel.selectedFilter == _filters[i],
-                          onSelected: (_) => viewModel.setFilter(_filters[i]),
-                        ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
-              ),
-              Expanded(
-                child: RefreshIndicator(
-                  onRefresh: viewModel.refresh,
-                  child: _buildFeedBody(context, theme, posts),
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: viewModel.refresh,
+                    child: _buildFeedBody(context, theme, posts),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -224,41 +227,38 @@ class FeedPage extends StatelessWidget {
 
   Widget _buildQuickShareBar(BuildContext context, ThemeData theme) {
     final userName = authRepository.currentUser?.email ?? 'You';
-    return Card(
-      child: InkWell(
-        onTap: () => _openQuickComposer(context),
-        borderRadius: BorderRadius.circular(18),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              UserAvatar(
-                name: userName,
-                radius: 17,
-                decorative: true,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Share notes, a photo, video, or any file...',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Upload photo',
-                onPressed: () => _openQuickComposer(context, pickPhoto: true),
-                icon: const Icon(Icons.image_outlined, size: 20),
-              ),
-              IconButton(
-                tooltip: 'Upload any file',
-                onPressed: () => _openQuickComposer(context, pickAnyFile: true),
-                icon: const Icon(Icons.attach_file_rounded, size: 20),
-              ),
-            ],
+    return LiquidGlassSurface(
+      borderRadius: 22,
+      blurSigma: 18,
+      onTap: () => _openQuickComposer(context),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        children: [
+          UserAvatar(
+            name: userName,
+            radius: 17,
+            decorative: true,
           ),
-        ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Drop notes, a photo, video, or any file...',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Upload photo',
+            onPressed: () => _openQuickComposer(context, pickPhoto: true),
+            icon: const Icon(Icons.image_outlined, size: 20),
+          ),
+          IconButton(
+            tooltip: 'Upload any file',
+            onPressed: () => _openQuickComposer(context, pickAnyFile: true),
+            icon: const Icon(Icons.attach_file_rounded, size: 20),
+          ),
+        ],
       ),
     );
   }
@@ -311,40 +311,47 @@ class FeedPage extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 118),
           children: [
             _buildQuickShareBar(context, theme),
             const SizedBox(height: 14),
             if (posts.isEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 64),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.upload_file_rounded,
-                      size: 44,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(height: 12),
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        'Nothing here yet',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Tap the bar above or Upload tab to share anything.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
+                padding: const EdgeInsets.symmetric(vertical: 48),
+                child: LiquidGlassSurface(
+                  borderRadius: 22,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 36,
+                  ),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.upload_file_rounded,
+                        size: 42,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 12),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          'Nothing here yet',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Tap the composer bar above or + in the dock to upload anything.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               )
             else

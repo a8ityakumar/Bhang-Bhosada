@@ -4,9 +4,10 @@ import 'package:intl/intl.dart';
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/widgets/file_attachment_card.dart';
+import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/user_avatar.dart';
 
-/// Minimalist feed card displaying a single [Post], its media/file, and actions.
+/// Liquid-glass feed card displaying a single [Post], its media/file, and actions.
 class PostCard extends StatelessWidget {
   /// Creates a [PostCard].
   const PostCard({
@@ -133,139 +134,134 @@ class PostCard extends StatelessWidget {
       ],
     );
 
-    return Card(
-      child: InkWell(
-        onTap: onOpenComments,
-        borderRadius: BorderRadius.circular(18),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (onAuthorTap != null)
-                Semantics(
-                  button: true,
-                  label: 'View profile of ${post.author.primaryLabel}',
-                  child: InkWell(
-                    onTap: onAuthorTap,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: authorHeader,
-                    ),
-                  ),
-                )
-              else
-                authorHeader,
-              if (post.caption.trim().isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(
-                  post.caption.trim(),
-                  style: theme.textTheme.bodyLarge?.copyWith(height: 1.42),
+    return LiquidGlassSurface(
+      borderRadius: 22,
+      blurSigma: 16,
+      onTap: onOpenComments,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (onAuthorTap != null)
+            Semantics(
+              button: true,
+              label: 'View profile of ${post.author.primaryLabel}',
+              child: InkWell(
+                onTap: onAuthorTap,
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: authorHeader,
                 ),
-              ],
-              if (post.hasAttachment) ...[
-                const SizedBox(height: 12),
-                if (post.mediaKind == MediaKind.image)
-                  Semantics(
-                    button: true,
-                    image: true,
-                    excludeSemantics: true,
-                    label:
-                        'Open image attachment ${post.fileName ?? ''}'.trim(),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: onOpenAttachment,
-                        borderRadius: BorderRadius.circular(14),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              minHeight: 48,
-                              maxHeight: 360,
-                            ),
-                            child: Image.network(
-                              post.mediaUrl!,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => FileAttachmentCard(
-                                fileName: post.fileName ?? 'Image',
-                                mediaKind: MediaKind.image,
-                                fileSizeLabel: post.formattedFileSize,
-                                onTap: onOpenAttachment,
-                              ),
-                            ),
+              ),
+            )
+          else
+            authorHeader,
+          if (post.caption.trim().isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              post.caption.trim(),
+              style: theme.textTheme.bodyLarge?.copyWith(height: 1.44),
+            ),
+          ],
+          if (post.hasAttachment) ...[
+            const SizedBox(height: 12),
+            if (post.mediaKind == MediaKind.image)
+              Semantics(
+                button: true,
+                image: true,
+                excludeSemantics: true,
+                label: 'Open image attachment ${post.fileName ?? ''}'.trim(),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: onOpenAttachment,
+                    borderRadius: BorderRadius.circular(16),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: 48,
+                          maxHeight: 360,
+                        ),
+                        child: Image.network(
+                          post.mediaUrl!,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => FileAttachmentCard(
+                            fileName: post.fileName ?? 'Image',
+                            mediaKind: MediaKind.image,
+                            fileSizeLabel: post.formattedFileSize,
+                            onTap: onOpenAttachment,
                           ),
                         ),
                       ),
                     ),
-                  )
-                else
-                  FileAttachmentCard(
-                    fileName: post.fileName ?? 'Attachment',
-                    mediaKind: post.mediaKind,
-                    fileSizeLabel: post.formattedFileSize,
-                    mimeType: post.mimeType,
-                    onTap: onOpenAttachment,
                   ),
-              ],
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  _ActionButton(
-                    icon: post.isLikedByMe
-                        ? Icons.favorite_rounded
-                        : Icons.favorite_border_rounded,
-                    color: post.isLikedByMe
-                        ? likedColor
-                        : theme.colorScheme.onSurfaceVariant,
-                    label: '${post.likeCount}',
-                    toggled: post.isLikedByMe,
-                    semanticsLabel:
-                        '${post.isLikedByMe ? 'Unlike' : 'Like'} post, ${post.likeCount} likes',
-                    onTap: onToggleLike,
-                  ),
-                  const SizedBox(width: 6),
-                  _ActionButton(
-                    icon: Icons.chat_bubble_outline_rounded,
-                    color: theme.colorScheme.onSurfaceVariant,
-                    label: '${post.commentCount}',
-                    semanticsLabel:
-                        'Open comments, ${post.commentCount} comments',
-                    onTap: onOpenComments,
-                  ),
-                  const Spacer(),
-                  if (onToggleBookmark != null)
-                    IconButton(
-                      tooltip:
-                          post.isBookmarkedByMe ? 'Remove from saved' : 'Save post',
-                      onPressed: onToggleBookmark,
-                      icon: Icon(
-                        post.isBookmarkedByMe
-                            ? Icons.bookmark_rounded
-                            : Icons.bookmark_border_rounded,
-                        size: 20,
-                        color: post.isBookmarkedByMe
-                            ? theme.colorScheme.secondary
-                            : theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  if (onShare != null)
-                    IconButton(
-                      tooltip: 'Copy link',
-                      onPressed: onShare,
-                      icon: Icon(
-                        Icons.ios_share_rounded,
-                        size: 19,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                ],
+                ),
+              )
+            else
+              FileAttachmentCard(
+                fileName: post.fileName ?? 'Attachment',
+                mediaKind: post.mediaKind,
+                fileSizeLabel: post.formattedFileSize,
+                mimeType: post.mimeType,
+                onTap: onOpenAttachment,
               ),
+          ],
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _ActionButton(
+                icon: post.isLikedByMe
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                color: post.isLikedByMe
+                    ? likedColor
+                    : theme.colorScheme.onSurfaceVariant,
+                label: '${post.likeCount}',
+                toggled: post.isLikedByMe,
+                semanticsLabel:
+                    '${post.isLikedByMe ? 'Unlike' : 'Like'} post, ${post.likeCount} likes',
+                onTap: onToggleLike,
+              ),
+              const SizedBox(width: 6),
+              _ActionButton(
+                icon: Icons.chat_bubble_outline_rounded,
+                color: theme.colorScheme.onSurfaceVariant,
+                label: '${post.commentCount}',
+                semanticsLabel: 'Open comments, ${post.commentCount} comments',
+                onTap: onOpenComments,
+              ),
+              const Spacer(),
+              if (onToggleBookmark != null)
+                IconButton(
+                  tooltip:
+                      post.isBookmarkedByMe ? 'Remove from saved' : 'Save post',
+                  onPressed: onToggleBookmark,
+                  icon: Icon(
+                    post.isBookmarkedByMe
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_border_rounded,
+                    size: 20,
+                    color: post.isBookmarkedByMe
+                        ? theme.colorScheme.secondary
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              if (onShare != null)
+                IconButton(
+                  tooltip: 'Copy link',
+                  onPressed: onShare,
+                  icon: Icon(
+                    Icons.ios_share_rounded,
+                    size: 19,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }
