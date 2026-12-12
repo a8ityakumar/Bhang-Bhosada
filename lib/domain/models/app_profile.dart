@@ -1,0 +1,54 @@
+import 'package:flutter/foundation.dart';
+
+/// Immutable domain model representing a public member profile.
+@immutable
+class AppProfile {
+  /// Creates an [AppProfile].
+  const AppProfile({
+    required this.id,
+    required this.displayName,
+    this.username,
+    this.campusTag = '',
+    this.avatarUrl,
+  });
+
+  /// The unique user identifier matching `auth.users.id`.
+  final String id;
+
+  /// The display name shown next to posts and comments.
+  final String displayName;
+
+  /// The optional unique handle without an `@` prefix.
+  final String? username;
+
+  /// An optional college, major, or community label.
+  final String campusTag;
+
+  /// An optional public avatar image URL.
+  final String? avatarUrl;
+
+  /// The best human-readable label for this member.
+  String get primaryLabel {
+    if (displayName.trim().isNotEmpty) return displayName.trim();
+    if (username != null && username!.trim().isNotEmpty) {
+      return '@${username!.trim()}';
+    }
+    return 'Member';
+  }
+
+  /// Returns a copy with selectively replaced fields.
+  AppProfile copyWith({
+    String? displayName,
+    String? username,
+    String? campusTag,
+    String? avatarUrl,
+  }) {
+    return AppProfile(
+      id: id,
+      displayName: displayName ?? this.displayName,
+      username: username ?? this.username,
+      campusTag: campusTag ?? this.campusTag,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+    );
+  }
+}

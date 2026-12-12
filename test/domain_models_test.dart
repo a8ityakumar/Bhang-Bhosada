@@ -1,0 +1,68 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:open_campus/domain/models/app_profile.dart';
+import 'package:open_campus/domain/models/media_kind.dart';
+import 'package:open_campus/domain/models/post.dart';
+
+void main() {
+  group('MediaKind.infer', () {
+    test('detects image, video, audio, document, and fallback extensions', () {
+      expect(
+        MediaKind.infer(mimeType: 'image/png', extension: '.png'),
+        MediaKind.image,
+      );
+      expect(
+        MediaKind.infer(extension: '.mp4'),
+        MediaKind.video,
+      );
+      expect(
+        MediaKind.infer(mimeType: 'audio/mpeg', extension: '.mp3'),
+        MediaKind.audio,
+      );
+      expect(
+        MediaKind.infer(mimeType: 'application/pdf', extension: '.pdf'),
+        MediaKind.document,
+      );
+      expect(
+        MediaKind.infer(mimeType: 'application/zip', extension: '.zip'),
+        MediaKind.other,
+      );
+    });
+  });
+
+  group('Post.formattedFileSize', () {
+    test('formats bytes, kilobytes, and megabytes', () {
+      final base = Post(
+        id: '1',
+        authorId: 'u1',
+        author: const AppProfile(id: 'u1', displayName: 'Alex'),
+        caption: 'Notes',
+        mediaKind: MediaKind.document,
+        createdAt: DateTime(2026, 12, 12),
+        fileSizeBytes: 512,
+      );
+      expect(base.formattedFileSize, '512 B');
+
+      final kb = Post(
+        id: '2',
+        authorId: 'u1',
+        author: const AppProfile(id: 'u1', displayName: 'Alex'),
+        caption: 'Notes',
+        mediaKind: MediaKind.document,
+        createdAt: DateTime(2026, 12, 12),
+        fileSizeBytes: 2048,
+      );
+      expect(kb.formattedFileSize, '2.0 KB');
+
+      final mb = Post(
+        id: '3',
+        authorId: 'u1',
+        author: const AppProfile(id: 'u1', displayName: 'Alex'),
+        caption: 'Video',
+        mediaKind: MediaKind.video,
+        createdAt: DateTime(2026, 12, 12),
+        fileSizeBytes: 3 * 1024 * 1024,
+      );
+      expect(mb.formattedFileSize, '3.0 MB');
+    });
+  });
+}
