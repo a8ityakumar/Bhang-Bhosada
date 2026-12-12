@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../data/repositories/auth_repository.dart';
-import '../../../data/repositories/feed_repository.dart';
-import '../../../domain/models/media_kind.dart';
-import '../../../domain/models/post.dart';
+import '../../../../data/repositories/auth_repository.dart';
+import '../../../../data/repositories/feed_repository.dart';
+import '../../../../domain/models/media_kind.dart';
+import '../../../../domain/models/post.dart';
 
 /// ViewModel managing the social feed, search, filtering, likes, bookmarks, and live updates.
 class FeedViewModel extends ChangeNotifier {
