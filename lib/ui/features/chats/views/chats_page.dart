@@ -123,7 +123,7 @@ class _ChatsPageState extends State<ChatsPage> {
                     : ListView.separated(
                         padding: const EdgeInsets.all(14),
                         itemCount: members.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 6),
+                        separatorBuilder: (_, __) => const SizedBox(height: 6),
                         itemBuilder: (_, index) {
                           final person = members[index];
                           return _MemberChatTile(

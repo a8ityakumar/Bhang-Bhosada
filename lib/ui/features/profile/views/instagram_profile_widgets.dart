@@ -608,7 +608,7 @@ class InstagramHighlightsStrip extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: list.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 14),
+        separatorBuilder: (_, __) => const SizedBox(width: 14),
         itemBuilder: (context, index) {
           final item = list[index];
           final selected =
@@ -655,7 +655,7 @@ class InstagramHighlightsStrip extends StatelessWidget {
                               ? Image.network(
                                   thumbUrl,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => Icon(
+                                  errorBuilder: (_, __, ___) => Icon(
                                     item.icon,
                                     size: 24,
                                     color: theme.colorScheme.onSurface,
@@ -858,7 +858,7 @@ class InstagramMediaGrid extends StatelessWidget {
                   Image.network(
                     post.mediaUrl!,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => _PlaceholderGridTile(
+                    errorBuilder: (_, __, ___) => _PlaceholderGridTile(
                       background: tileBg,
                       icon: _iconFor(post.mediaKind),
                       label: post.fileName ?? post.caption,
@@ -1030,7 +1030,7 @@ class FollowListSheet extends StatelessWidget {
                     vertical: 8,
                   ),
                   itemCount: profiles.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 4),
+                  separatorBuilder: (_, __) => const SizedBox(height: 4),
                   itemBuilder: (context, index) {
                     final member = profiles[index];
                     return LiquidGlassSurface(
