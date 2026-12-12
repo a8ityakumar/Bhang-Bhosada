@@ -14,6 +14,7 @@ class ComposerSheet extends StatefulWidget {
     required this.feedRepository,
     this.initialPickAnyFile = false,
     this.initialPickPhoto = false,
+    this.initialPickVideo = false,
   });
 
   /// Repository used to upload files and insert posts.
@@ -25,12 +26,16 @@ class ComposerSheet extends StatefulWidget {
   /// Whether to immediately launch the photo picker on open.
   final bool initialPickPhoto;
 
+  /// Whether to immediately launch the video picker on open.
+  final bool initialPickVideo;
+
   /// Presents [ComposerSheet] and returns the created [Post], if published.
   static Future<Post?> show(
     BuildContext context, {
     required FeedRepository feedRepository,
     bool initialPickAnyFile = false,
     bool initialPickPhoto = false,
+    bool initialPickVideo = false,
   }) {
     return showModalBottomSheet<Post>(
       context: context,
@@ -41,6 +46,7 @@ class ComposerSheet extends StatefulWidget {
         feedRepository: feedRepository,
         initialPickAnyFile: initialPickAnyFile,
         initialPickPhoto: initialPickPhoto,
+        initialPickVideo: initialPickVideo,
       ),
     );
   }
@@ -60,6 +66,10 @@ class _ComposerSheetState extends State<ComposerSheet> {
     if (widget.initialPickPhoto) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _viewModel.pickImageFromGallery();
+      });
+    } else if (widget.initialPickVideo) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _viewModel.pickVideoFromGallery();
       });
     } else if (widget.initialPickAnyFile) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -117,6 +127,7 @@ class _ComposerSheetState extends State<ComposerSheet> {
                       minLines: 3,
                       maxLines: 7,
                       autofocus: !widget.initialPickPhoto &&
+                          !widget.initialPickVideo &&
                           !widget.initialPickAnyFile,
                       decoration: const InputDecoration(
                         labelText: 'Post caption',

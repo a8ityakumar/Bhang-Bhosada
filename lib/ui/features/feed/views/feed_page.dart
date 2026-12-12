@@ -311,7 +311,7 @@ class FeedPage extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
           children: [
             _buildQuickShareBar(context, theme),
             const SizedBox(height: 14),

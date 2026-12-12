@@ -353,7 +353,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     child: RefreshIndicator(
                       onRefresh: _viewModel.load,
                       child: ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 112),
                         children: [
                           Card(
                             child: Padding(

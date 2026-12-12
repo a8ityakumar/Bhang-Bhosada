@@ -166,7 +166,7 @@ class _ExplorePageState extends State<ExplorePage> {
               child: RefreshIndicator(
                 onRefresh: widget.viewModel.refresh,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 112),
                   children: [
                     TextField(
                       controller: _searchController,

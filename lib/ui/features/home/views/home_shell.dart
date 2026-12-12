@@ -3,14 +3,15 @@ import 'package:flutter/material.dart';
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
+import '../../../core/widgets/floating_pill_dock.dart';
 import '../../auth/views/auth_sheet.dart';
-import '../../composer/views/upload_page.dart';
+import '../../composer/views/composer_sheet.dart';
 import '../../explore/views/explore_page.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/feed_page.dart';
 import '../../profile/views/profile_page.dart';
 
-/// Root 4-tab navigation shell connecting Feed, Explore, Upload, and Profile.
+/// Root shell with fluid swipeable pages and a multi-purpose floating pill dock.
 class HomeShell extends StatefulWidget {
   /// Creates a [HomeShell].
   const HomeShell({
@@ -35,11 +36,32 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   late final FeedViewModel _feedViewModel;
+  late final PageController _pageController;
   int _selectedIndex = 0;
+  bool _quickMenuOpen = false;
+
+  static const List<DockDestination> _destinations = <DockDestination>[
+    DockDestination(
+      label: 'Home',
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home_rounded,
+    ),
+    DockDestination(
+      label: 'Search',
+      icon: Icons.search_rounded,
+      selectedIcon: Icons.search_rounded,
+    ),
+    DockDestination(
+      label: 'Space',
+      icon: Icons.person_outline_rounded,
+      selectedIcon: Icons.person_rounded,
+    ),
+  ];
 
   @override
   void initState() {
     super.initState();
+    _pageController = PageController(initialPage: _selectedIndex);
     _feedViewModel = FeedViewModel(
       feedRepository: widget.feedRepository,
       authRepository: widget.authRepository,
@@ -48,6 +70,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
+    _pageController.dispose();
     _feedViewModel.dispose();
     super.dispose();
   }
@@ -60,6 +83,36 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  void _selectTab(int index) {
+    if (_quickMenuOpen) {
+      setState(() => _quickMenuOpen = false);
+    }
+    if (index == _selectedIndex) return;
+    setState(() => _selectedIndex = index);
+    _pageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  Future<void> _handleQuickAction(DockQuickAction action) async {
+    setState(() => _quickMenuOpen = false);
+    if (!await _ensureSignedIn() || !mounted) return;
+
+    final created = await ComposerSheet.show(
+      context,
+      feedRepository: widget.feedRepository,
+      initialPickPhoto: action == DockQuickAction.photo,
+      initialPickVideo: action == DockQuickAction.video,
+      initialPickAnyFile: action == DockQuickAction.file,
+    );
+    if (created != null && mounted) {
+      _feedViewModel.prependPost(created);
+      _selectTab(0);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
@@ -68,22 +121,14 @@ class _HomeShellState extends State<HomeShell> {
         feedRepository: widget.feedRepository,
         authRepository: widget.authRepository,
         onEnsureSignedIn: _ensureSignedIn,
-        onOpenExplore: () => setState(() => _selectedIndex = 1),
-        onOpenProfileTab: () => setState(() => _selectedIndex = 3),
+        onOpenExplore: () => _selectTab(1),
+        onOpenProfileTab: () => _selectTab(2),
       ),
       ExplorePage(
         viewModel: _feedViewModel,
         feedRepository: widget.feedRepository,
         authRepository: widget.authRepository,
         onEnsureSignedIn: _ensureSignedIn,
-      ),
-      UploadPage(
-        feedRepository: widget.feedRepository,
-        authRepository: widget.authRepository,
-        onPublished: (post) {
-          _feedViewModel.prependPost(post);
-          setState(() => _selectedIndex = 0);
-        },
       ),
       ProfilePage(
         authRepository: widget.authRepository,
@@ -94,46 +139,44 @@ class _HomeShellState extends State<HomeShell> {
     ];
 
     return Scaffold(
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: pages,
-      ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant,
+      extendBody: true,
+      body: Stack(
+        children: [
+          PageView(
+            controller: _pageController,
+            onPageChanged: (index) {
+              if (_selectedIndex != index || _quickMenuOpen) {
+                setState(() {
+                  _selectedIndex = index;
+                  _quickMenuOpen = false;
+                });
+              }
+            },
+            children: pages,
+          ),
+          if (_quickMenuOpen)
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: () => setState(() => _quickMenuOpen = false),
+              ),
+            ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: FloatingPillDock(
+              destinations: _destinations,
+              selectedIndex: _selectedIndex,
+              onSelect: _selectTab,
+              quickMenuOpen: _quickMenuOpen,
+              onToggleQuickMenu: () {
+                setState(() => _quickMenuOpen = !_quickMenuOpen);
+              },
+              onQuickAction: _handleQuickAction,
             ),
           ),
-        ),
-        child: NavigationBar(
-          selectedIndex: _selectedIndex,
-          onDestinationSelected: (index) {
-            setState(() => _selectedIndex = index);
-          },
-          destinations: const <NavigationDestination>[
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded),
-              label: 'Feed',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.explore_outlined),
-              selectedIcon: Icon(Icons.explore_rounded),
-              label: 'Explore',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.add_circle_outline_rounded),
-              selectedIcon: Icon(Icons.add_circle_rounded),
-              label: 'Upload',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded),
-              selectedIcon: Icon(Icons.person_rounded),
-              label: 'Profile',
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }
