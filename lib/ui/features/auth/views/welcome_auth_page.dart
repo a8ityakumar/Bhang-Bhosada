@@ -89,7 +89,7 @@ class _WelcomeAuthPageState extends State<WelcomeAuthPage> {
                     center: const Alignment(0, -0.85),
                     radius: 1.15,
                     colors: [
-                      accent.withValues(alpha: isDark ? 0.16 : 0.08),
+                      accent.withValues(alpha: isDark ? 0.14 : 0.05),
                       theme.scaffoldBackgroundColor,
                     ],
                   ),

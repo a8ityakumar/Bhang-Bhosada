@@ -6,7 +6,7 @@ abstract final class AppTheme {
   static const Color _lightSurface = Color(0xFFFFFFFF);
   static const Color _lightBorder = Color(0xFFE5E6EB);
   static const Color _lightInk = Color(0xFF101116);
-  static const Color _lightMuted = Color(0xFF5A5B66);
+  static const Color _lightMuted = Color(0xFF4A4B56);
 
   static const Color _darkBg = Color(0xFF0C0D10);
   static const Color _darkSurface = Color(0xFF15161B);
