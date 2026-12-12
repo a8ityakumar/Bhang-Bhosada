@@ -111,7 +111,7 @@ void main() {
       await tester.pump();
       expect(shareTapped, isTrue);
 
-      await tester.tap(find.bySemanticsLabel('187 Followers'));
+      await tester.tap(find.text('187'));
       await tester.pump();
       expect(followersTapped, isTrue);
 

@@ -379,10 +379,13 @@ class _GlassStatTile extends StatelessWidget {
       button: true,
       excludeSemantics: true,
       label: '$value $label',
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: inner,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: inner,
+        ),
       ),
     );
   }
