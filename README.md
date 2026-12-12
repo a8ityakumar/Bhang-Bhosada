@@ -10,20 +10,14 @@ Already provisioned and secured with Row-Level Security (RLS):
 - **Storage bucket:** `uploads` (public read, authenticated per-user folder upload/update/delete, up to 50 MB, any file type)
 - **Realtime:** Enabled on `public.posts`, `public.comments`, and `public.post_likes`
 
-## Build an APK on GitHub (No Local Flutter Required)
+## Build Android APK & iOS IPA on GitHub
 
-This repo includes [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml), which automatically tests and builds `app-release.apk` on GitHub Actions.
+This repo includes [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml), which automatically tests and builds both **`OpenCampus-android.apk`** and **`OpenCampus-ios-unsigned.ipa`** on GitHub Actions.
 
-1. Push this folder to a GitHub repository:
-   ```bash
-   git init -b main
-   git add .
-   git commit -m "Initial OpenCampus app"
-   git remote add origin https://github.com/<YOUR_USERNAME>/<YOUR_REPO>.git
-   git push -u origin main
-   ```
-2. Open the **Actions** tab in your GitHub repository and select the **Build Android APK** run.
-3. Download **`open-campus-release-apk`** from the workflow **Artifacts** section (or push a tag like `git tag v1.0.0 && git push origin v1.0.0` to publish it on the **Releases** page).
+1. Push a tag (for example `git tag v1.1.0 && git push origin v1.1.0`) or run the **Build Android APK & iOS IPA** workflow manually from the **Actions** tab.
+2. Open the **Releases** page to download:
+   - **`OpenCampus-android.apk`** — installs directly on Android devices.
+   - **`OpenCampus-ios-unsigned.ipa`** — unsigned iOS release bundle (sideload onto an iPhone using [AltStore](https://altstore.io/) / [Sideloadly](https://sideloadly.io/), or re-sign with an Apple Developer certificate).
 
 ## Running Locally
 
