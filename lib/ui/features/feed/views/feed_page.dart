@@ -3,18 +3,32 @@ import 'package:flutter/material.dart';
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
+import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/user_avatar.dart';
-import '../../composer/views/composer_sheet.dart';
 import '../../profile/views/author_profile_page.dart';
 import '../view_models/feed_view_model.dart';
 import 'post_card.dart';
 import 'post_detail_sheet.dart';
 
-/// Main liquid-glass social feed screen open to students and everyone.
-class FeedPage extends StatelessWidget {
+enum _HomeTabKind {
+  all('All', null),
+  images('Images', MediaKind.image),
+  documents('Documents', MediaKind.document),
+  videos('Videos', MediaKind.video);
+
+  const _HomeTabKind(this.label, this.mediaKind);
+
+  final String label;
+  final MediaKind? mediaKind;
+}
+
+/// Editorial pure-black Home feed styled after the OpenCampus prototype:
+/// `OpenCampus` header with saved-activity heart + profile avatar, crisp
+/// `All | Images | Documents | Videos` underline tabs, and hairline timeline posts.
+class FeedPage extends StatefulWidget {
   /// Creates a [FeedPage].
   const FeedPage({
     super.key,
@@ -23,6 +37,8 @@ class FeedPage extends StatelessWidget {
     required this.authRepository,
     required this.onEnsureSignedIn,
     this.profileRepository,
+    this.onOpenProfileTab,
+    this.onCreateTap,
   });
 
   /// Shared view model holding feed state.
@@ -40,31 +56,33 @@ class FeedPage extends StatelessWidget {
   /// Optional repository forwarded to author profile screens for follow actions.
   final ProfileRepository? profileRepository;
 
-  Future<void> _openQuickComposer(
-    BuildContext context, {
-    bool pickPhoto = false,
-    bool pickVideo = false,
-    bool pickAnyFile = false,
-  }) async {
-    if (!await onEnsureSignedIn() || !context.mounted) return;
-    final created = await ComposerSheet.show(
-      context,
-      feedRepository: feedRepository,
-      initialPickPhoto: pickPhoto,
-      initialPickVideo: pickVideo,
-      initialPickAnyFile: pickAnyFile,
-    );
-    if (created != null) {
-      viewModel.prependPost(created);
-    }
+  /// Navigates directly to the user's Space profile tab.
+  final VoidCallback? onOpenProfileTab;
+
+  /// Opens the post/file creation composer when the empty state CTA is tapped.
+  final VoidCallback? onCreateTap;
+
+  @override
+  State<FeedPage> createState() => _FeedPageState();
+}
+
+class _FeedPageState extends State<FeedPage> {
+  _HomeTabKind _selectedTab = _HomeTabKind.all;
+
+  List<Post> _filteredPosts() {
+    final kind = _selectedTab.mediaKind;
+    if (kind == null) return widget.viewModel.allPosts;
+    return widget.viewModel.allPosts
+        .where((post) => post.mediaKind == kind)
+        .toList(growable: false);
   }
 
-  Future<void> _handleLike(BuildContext context, Post post) async {
-    if (!await onEnsureSignedIn() || !context.mounted) return;
+  Future<void> _handleLike(Post post) async {
+    if (!await widget.onEnsureSignedIn() || !mounted) return;
     try {
-      await viewModel.toggleLike(post);
+      await widget.viewModel.toggleLike(post);
     } catch (_) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not update like.')),
         );
@@ -72,12 +90,12 @@ class FeedPage extends StatelessWidget {
     }
   }
 
-  Future<void> _handleBookmark(BuildContext context, Post post) async {
-    if (!await onEnsureSignedIn() || !context.mounted) return;
+  Future<void> _handleBookmark(Post post) async {
+    if (!await widget.onEnsureSignedIn() || !mounted) return;
     try {
-      await viewModel.toggleBookmark(post);
+      await widget.viewModel.toggleBookmark(post);
     } catch (_) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not update saved state.')),
         );
@@ -85,13 +103,13 @@ class FeedPage extends StatelessWidget {
     }
   }
 
-  Future<void> _confirmDelete(BuildContext context, Post post) async {
+  Future<void> _confirmDelete(Post post) async {
     final confirmed = await PostActionsHelper.confirmDelete(context, post);
-    if (confirmed && context.mounted) {
+    if (confirmed && mounted) {
       try {
-        await viewModel.deletePost(post);
+        await widget.viewModel.deletePost(post);
       } catch (_) {
-        if (context.mounted) {
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Could not delete post.')),
           );
@@ -100,17 +118,104 @@ class FeedPage extends StatelessWidget {
     }
   }
 
-  void _openAuthor(BuildContext context, Post post) {
+  void _openAuthor(Post post) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => AuthorProfilePage(
           author: post.author,
-          feedRepository: feedRepository,
-          authRepository: authRepository,
-          feedViewModel: viewModel,
-          profileRepository: profileRepository,
-          onEnsureSignedIn: onEnsureSignedIn,
+          feedRepository: widget.feedRepository,
+          authRepository: widget.authRepository,
+          feedViewModel: widget.viewModel,
+          profileRepository: widget.profileRepository,
+          onEnsureSignedIn: widget.onEnsureSignedIn,
         ),
+      ),
+    );
+  }
+
+  Future<void> _openSavedSheet() async {
+    if (!await widget.onEnsureSignedIn() || !mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        return ListenableBuilder(
+          listenable: widget.viewModel,
+          builder: (sheetContext, _) {
+            final saved = widget.viewModel.allPosts
+                .where((post) => post.isBookmarkedByMe)
+                .toList(growable: false);
+            return SizedBox(
+              height: MediaQuery.of(sheetContext).size.height * 0.72,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        'Saved & Activity',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: saved.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                'Bookmark posts in your feed to revisit them here.',
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.only(bottom: 24),
+                            itemCount: saved.length,
+                            separatorBuilder: (_, __) =>
+                                const Divider(height: 1),
+                            itemBuilder: (_, index) =>
+                                _buildTimelinePost(saved[index]),
+                          ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildTimelinePost(Post post) {
+    return PostCard(
+      post: post,
+      flatTimeline: true,
+      isOwner: widget.viewModel.currentUserId == post.authorId,
+      onAuthorTap: () => _openAuthor(post),
+      onToggleLike: () => _handleLike(post),
+      onToggleBookmark: () => _handleBookmark(post),
+      onShare: () => PostActionsHelper.sharePost(context, post),
+      onOpenAttachment: () => PostActionsHelper.openAttachment(context, post),
+      onDelete: () => _confirmDelete(post),
+      onOpenComments: () => PostDetailSheet.show(
+        context,
+        post: post,
+        feedRepository: widget.feedRepository,
+        authRepository: widget.authRepository,
+        onCommentCountDelta: (delta) =>
+            widget.viewModel.incrementCommentCount(post.id, delta),
       ),
     );
   }
@@ -118,186 +223,97 @@ class FeedPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final userEmail = widget.authRepository.currentUser?.email;
+    final avatarLabel = (userEmail != null && userEmail.trim().isNotEmpty)
+        ? userEmail.trim()
+        : 'A';
 
     return ListenableBuilder(
-      listenable: viewModel,
+      listenable: widget.viewModel,
       builder: (context, _) {
-        final posts = viewModel.allPosts;
+        final posts = _filteredPosts();
         return Scaffold(
-          backgroundColor: Colors.transparent,
-          extendBodyBehindAppBar: true,
-          appBar: LiquidGlassAppBar(
-            title: Semantics(
-              header: true,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'OpenCampus',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.6,
-                    ),
-                  ),
-                  const SizedBox(width: 9),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: theme.colorScheme.outlineVariant,
-                        width: 0.8,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF22C55E),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          'Live',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: theme.colorScheme.onSurface,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              if (!viewModel.isSignedIn)
-                TextButton(
-                  onPressed: onEnsureSignedIn,
-                  child: const Text('Sign In'),
-                ),
-              PopupMenuButton<String>(
-                tooltip: 'Add post or upload',
-                onSelected: (choice) {
-                  _openQuickComposer(
-                    context,
-                    pickPhoto: choice == 'photo',
-                    pickVideo: choice == 'video',
-                    pickAnyFile: choice == 'file',
-                  );
-                },
-                icon: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: theme.colorScheme.outlineVariant,
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.add_rounded,
-                    size: 21,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-                itemBuilder: (menuContext) => const <PopupMenuEntry<String>>[
-                  PopupMenuItem<String>(
-                    value: 'note',
-                    child: ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.edit_note_rounded),
-                      title: Text('Write Note'),
-                    ),
-                  ),
-                  PopupMenuItem<String>(
-                    value: 'photo',
-                    child: ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.image_outlined),
-                      title: Text('Upload Photo'),
-                    ),
-                  ),
-                  PopupMenuItem<String>(
-                    value: 'video',
-                    child: ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.videocam_outlined),
-                      title: Text('Upload Video'),
-                    ),
-                  ),
-                  PopupMenuItem<String>(
-                    value: 'file',
-                    child: ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.attach_file_rounded),
-                      title: Text('Upload Any File'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+          backgroundColor: isDark ? Colors.black : Colors.transparent,
           body: SafeArea(
             bottom: false,
-            child: RefreshIndicator(
-              onRefresh: viewModel.refresh,
-              child: _buildFeedBody(context, theme, posts),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 12, 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                'OpenCampus',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: -0.9,
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Saved posts',
+                            onPressed: _openSavedSheet,
+                            icon: Icon(
+                              Icons.favorite_border_rounded,
+                              size: 24,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                          Semantics(
+                            button: true,
+                            excludeSemantics: true,
+                            label: widget.viewModel.isSignedIn
+                                ? 'Open Space profile'
+                                : 'Sign in or open Space',
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: widget.viewModel.isSignedIn
+                                  ? widget.onOpenProfileTab
+                                  : widget.onEnsureSignedIn,
+                              child: SizedBox(
+                                width: 48,
+                                height: 48,
+                                child: Center(
+                                  child: UserAvatar(
+                                    name: avatarLabel,
+                                    radius: 17,
+                                    decorative: true,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _HomeUnderlineTabs(
+                      selected: _selectedTab,
+                      onSelect: (tab) => setState(() => _selectedTab = tab),
+                    ),
+                    Expanded(
+                      child: RefreshIndicator(
+                        onRefresh: widget.viewModel.refresh,
+                        child: _buildFeedBody(context, theme, posts),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         );
       },
-    );
-  }
-
-  Widget _buildQuickShareBar(BuildContext context, ThemeData theme) {
-    final userName = authRepository.currentUser?.email ?? 'You';
-    return LiquidGlassSurface(
-      borderRadius: 22,
-      blurSigma: 18,
-      onTap: () => _openQuickComposer(context),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Row(
-        children: [
-          UserAvatar(
-            name: userName,
-            radius: 17,
-            decorative: true,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Drop notes, a photo, video, or any file...',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Upload photo',
-            onPressed: () => _openQuickComposer(context, pickPhoto: true),
-            icon: const Icon(Icons.image_outlined, size: 20),
-          ),
-          IconButton(
-            tooltip: 'Upload any file',
-            onPressed: () => _openQuickComposer(context, pickAnyFile: true),
-            icon: const Icon(Icons.attach_file_rounded, size: 20),
-          ),
-        ],
-      ),
     );
   }
 
@@ -306,13 +322,14 @@ class FeedPage extends StatelessWidget {
     ThemeData theme,
     List<Post> posts,
   ) {
-    if (viewModel.isLoading && viewModel.allPosts.isEmpty) {
+    if (widget.viewModel.isLoading && widget.viewModel.allPosts.isEmpty) {
       return const Center(
         child: CircularProgressIndicator(semanticsLabel: 'Loading feed'),
       );
     }
 
-    if (viewModel.errorMessage != null && viewModel.allPosts.isEmpty) {
+    if (widget.viewModel.errorMessage != null &&
+        widget.viewModel.allPosts.isEmpty) {
       return ListView(
         padding: const EdgeInsets.all(24),
         children: [
@@ -327,7 +344,7 @@ class FeedPage extends StatelessWidget {
             container: true,
             liveRegion: true,
             child: Text(
-              viewModel.errorMessage!,
+              widget.viewModel.errorMessage!,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -337,7 +354,7 @@ class FeedPage extends StatelessWidget {
           const SizedBox(height: 16),
           Center(
             child: OutlinedButton(
-              onPressed: viewModel.refresh,
+              onPressed: widget.viewModel.refresh,
               child: const Text('Retry'),
             ),
           ),
@@ -345,79 +362,131 @@ class FeedPage extends StatelessWidget {
       );
     }
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 118),
-          children: [
-            _buildQuickShareBar(context, theme),
-            const SizedBox(height: 14),
-            if (posts.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 48),
-                child: LiquidGlassSurface(
-                  borderRadius: 22,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 36,
+    if (posts.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(24, 60, 24, 120),
+        children: [
+          LiquidGlassSurface(
+            borderRadius: 24,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
+            child: Column(
+              children: [
+                Icon(
+                  Icons.upload_file_rounded,
+                  size: 40,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(height: 12),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Nothing in ${_selectedTab.label} yet',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                  child: Column(
-                    children: [
-                      Icon(
-                        Icons.upload_file_rounded,
-                        size: 42,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(height: 12),
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          'Nothing here yet',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Tap + below to share notes, photos, PDFs, or videos.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                if (widget.onCreateTap != null) ...[
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: widget.onCreateTap,
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Create Post'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: 108),
+      itemCount: posts.length,
+      separatorBuilder: (_, __) => const Divider(height: 1),
+      itemBuilder: (_, index) => _buildTimelinePost(posts[index]),
+    );
+  }
+}
+
+class _HomeUnderlineTabs extends StatelessWidget {
+  const _HomeUnderlineTabs({
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final _HomeTabKind selected;
+  final ValueChanged<_HomeTabKind> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: theme.colorScheme.outlineVariant,
+            width: 0.8,
+          ),
+        ),
+      ),
+      child: Row(
+        children: [
+          for (final tab in _HomeTabKind.values)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: tab == selected,
+                excludeSemantics: true,
+                label: tab.label,
+                child: InkWell(
+                  onTap: () => onSelect(tab),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Text(
+                            tab.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: tab == selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: tab == selected
+                                  ? theme.colorScheme.onSurface
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Tap + in the top corner or the bar above to upload anything.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          height: 2,
+                          width: tab == selected ? 58 : 0,
+                          color: theme.colorScheme.onSurface,
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              )
-            else
-              for (var i = 0; i < posts.length; i++) ...[
-                if (i > 0) const SizedBox(height: 12),
-                PostCard(
-                  post: posts[i],
-                  isOwner: viewModel.currentUserId == posts[i].authorId,
-                  onAuthorTap: () => _openAuthor(context, posts[i]),
-                  onToggleLike: () => _handleLike(context, posts[i]),
-                  onToggleBookmark: () => _handleBookmark(context, posts[i]),
-                  onShare: () =>
-                      PostActionsHelper.sharePost(context, posts[i]),
-                  onOpenAttachment: () =>
-                      PostActionsHelper.openAttachment(context, posts[i]),
-                  onDelete: () => _confirmDelete(context, posts[i]),
-                  onOpenComments: () => PostDetailSheet.show(
-                    context,
-                    post: posts[i],
-                    feedRepository: feedRepository,
-                    authRepository: authRepository,
-                    onCommentCountDelta: (delta) =>
-                        viewModel.incrementCommentCount(posts[i].id, delta),
-                  ),
-                ),
-              ],
-          ],
-        ),
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -199,7 +199,7 @@ class FileAttachmentCard extends StatelessWidget {
 
   Widget _buildVideoBanner(ThemeData theme, List<String> metaParts) {
     final isDark = theme.brightness == Brightness.dark;
-    final bannerBg = isDark ? const Color(0xFF1A1E2B) : const Color(0xFF161923);
+    final bannerBg = isDark ? const Color(0xFF0A0A0D) : const Color(0xFF111216);
 
     return Semantics(
       button: true,

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Minimalist OLED pitch-black dark and editorial light themes for OpenCampus.
+/// Pure OLED pitch-black dark theme and crisp editorial light theme for OpenCampus.
 abstract final class AppTheme {
   static const Color _lightBg = Color(0xFFF6F7FA);
   static const Color _lightSurface = Color(0xFFFFFFFF);
@@ -9,29 +9,33 @@ abstract final class AppTheme {
   static const Color _lightMuted = Color(0xFF525866);
 
   static const Color _darkBg = Color(0xFF000000);
-  static const Color _darkSurface = Color(0xFF0B0B0E);
-  static const Color _darkBorder = Color(0xFF1F1F26);
-  static const Color _darkInk = Color(0xFFFAFAFC);
-  static const Color _darkMuted = Color(0xFFA1A1AA);
+  static const Color _darkSurface = Color(0xFF070709);
+  static const Color _darkBorder = Color(0xFF1C1C21);
+  static const Color _darkInk = Color(0xFFFFFFFF);
+  static const Color _darkMuted = Color(0xFF9E9EA8);
 
   static const Color _accentLight = Color(0xFF2563EB);
   static const Color _accentDark = Color(0xFF60A5FA);
 
   /// Minimalist light [ThemeData].
   static ThemeData light() {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: _accentLight,
-      brightness: Brightness.light,
-      surface: _lightSurface,
-    ).copyWith(
+    final scheme = ColorScheme.light(
       primary: _lightInk,
       onPrimary: Colors.white,
       secondary: _accentLight,
-      outlineVariant: _lightBorder,
+      onSecondary: Colors.white,
+      surface: _lightSurface,
       onSurface: _lightInk,
       onSurfaceVariant: _lightMuted,
+      outline: const Color(0xFFCBD2E1),
+      outlineVariant: _lightBorder,
       surfaceContainerLowest: const Color(0xFFF0F2F7),
-      surfaceContainerHighest: const Color(0xFFE5E9F2),
+      surfaceContainerLow: const Color(0xFFF5F7FB),
+      surfaceContainer: const Color(0xFFEDF0F7),
+      surfaceContainerHigh: const Color(0xFFE8ECF5),
+      surfaceContainerHighest: const Color(0xFFE2E6F0),
+      error: const Color(0xFFD32F2F),
+      onError: Colors.white,
     );
 
     return _buildTheme(
@@ -44,28 +48,32 @@ abstract final class AppTheme {
     );
   }
 
-  /// True OLED pitch-black dark [ThemeData].
+  /// True OLED pitch-black dark [ThemeData] with neutral neutral-zinc borders.
   static ThemeData dark() {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: _accentDark,
-      brightness: Brightness.dark,
-      surface: _darkSurface,
-    ).copyWith(
+    const scheme = ColorScheme.dark(
       primary: _darkInk,
       onPrimary: _darkBg,
       secondary: _accentDark,
-      outlineVariant: _darkBorder,
+      onSecondary: _darkBg,
+      surface: _darkSurface,
       onSurface: _darkInk,
       onSurfaceVariant: _darkMuted,
-      surfaceContainerLowest: const Color(0xFF08080A),
-      surfaceContainerHighest: const Color(0xFF16161B),
+      outline: Color(0xFF2C2C33),
+      outlineVariant: _darkBorder,
+      surfaceContainerLowest: _darkBg,
+      surfaceContainerLow: Color(0xFF060608),
+      surfaceContainer: Color(0xFF0B0B0E),
+      surfaceContainerHigh: Color(0xFF111115),
+      surfaceContainerHighest: Color(0xFF17171C),
+      error: Color(0xFFFF6B6B),
+      onError: _darkBg,
     );
 
     return _buildTheme(
       scheme: scheme,
       scaffoldBg: _darkBg,
       surface: _darkSurface,
-      sheetBg: const Color(0xFF09090B),
+      sheetBg: const Color(0xFF08080A),
       border: _darkBorder,
       ink: _darkInk,
     );
@@ -109,7 +117,7 @@ abstract final class AppTheme {
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: isDark ? const Color(0xFF101014) : _lightSurface,
+        color: isDark ? const Color(0xFF0C0C0F) : _lightSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 8,
         shape: RoundedRectangleBorder(
@@ -119,7 +127,7 @@ abstract final class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: isDark ? const Color(0xFF16161B) : _lightInk,
+        backgroundColor: isDark ? const Color(0xFF141418) : _lightInk,
         contentTextStyle: TextStyle(
           color: isDark ? _darkInk : Colors.white,
           fontWeight: FontWeight.w500,
@@ -134,15 +142,13 @@ abstract final class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(22),
           side: BorderSide(color: border),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: isDark
-            ? const Color(0xFF0E0E12)
-            : surface.withValues(alpha: 0.92),
+        fillColor: isDark ? const Color(0xFF0A0A0D) : _lightSurface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,

@@ -22,72 +22,64 @@ class DockDestination {
   final IconData selectedIcon;
 }
 
-/// Floating liquid-glass pill dock with primary tabs on the left and a detached
-/// circular destination tab (such as Search) on the bottom-right corner.
+/// Sleek centered pure-black floating pill dock modeled after the OpenCampus
+/// prototype: compact navigation tabs paired with a high-contrast circular `+`
+/// upload button inside one cohesive frosted pill.
 class FloatingPillDock extends StatelessWidget {
   /// Creates a [FloatingPillDock].
   const FloatingPillDock({
     super.key,
     required this.destinations,
-    required this.trailingDestination,
     required this.selectedIndex,
     required this.onSelect,
+    required this.onCreateTap,
   });
 
-  /// The primary navigation tabs inside the main pill (indexed `0..n-1`).
+  /// Navigation tabs inside the dock pill (e.g. Home, Search, Space).
   final List<DockDestination> destinations;
-
-  /// Standalone circular destination tab shown beside the main pill (indexed `destinations.length`).
-  final DockDestination trailingDestination;
 
   /// Index of the currently active tab.
   final int selectedIndex;
 
-  /// Called when any navigation tab (main pill or trailing circle) is tapped.
+  /// Called when a navigation tab is tapped.
   final ValueChanged<int> onSelect;
+
+  /// Called when the high-contrast circular `+` button is tapped.
+  final VoidCallback onCreateTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final shadowColor = Colors.black.withValues(alpha: isDark ? 0.65 : 0.12);
-    final trailingIndex = destinations.length;
+    final pillTint = isDark ? const Color(0xFF0A0A0C) : Colors.white;
+    final pillBorder = isDark
+        ? Colors.white.withValues(alpha: 0.14)
+        : Colors.black.withValues(alpha: 0.08);
 
     return SafeArea(
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
+          child: LiquidGlassSurface(
+            borderRadius: 999,
+            blurSigma: 26,
+            tintColor: pillTint,
+            borderColor: pillBorder,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Flexible(
-                  child: LiquidGlassSurface(
-                    borderRadius: 34,
-                    blurSigma: 26,
-                    padding: const EdgeInsets.all(5),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (var i = 0; i < destinations.length; i++)
-                          _DockTabItem(
-                            destination: destinations[i],
-                            selected: i == selectedIndex,
-                            onTap: () => onSelect(i),
-                          ),
-                      ],
-                    ),
+                for (var i = 0; i < destinations.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 4),
+                  _DockIconButton(
+                    destination: destinations[i],
+                    selected: i == selectedIndex,
+                    onTap: () => onSelect(i),
                   ),
-                ),
-                const SizedBox(width: 10),
-                _TrailingDestinationCircle(
-                  destination: trailingDestination,
-                  selected: selectedIndex == trailingIndex,
-                  shadowColor: shadowColor,
-                  onTap: () => onSelect(trailingIndex),
-                ),
+                ],
+                const SizedBox(width: 8),
+                _DockCreateButton(onTap: onCreateTap),
               ],
             ),
           ),
@@ -97,8 +89,8 @@ class FloatingPillDock extends StatelessWidget {
   }
 }
 
-class _DockTabItem extends StatelessWidget {
-  const _DockTabItem({
+class _DockIconButton extends StatelessWidget {
+  const _DockIconButton({
     required this.destination,
     required this.selected,
     required this.onTap,
@@ -111,9 +103,14 @@ class _DockTabItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final activeBg = theme.colorScheme.primary;
-    final activeFg = theme.colorScheme.onPrimary;
-    final inactiveFg = theme.colorScheme.onSurfaceVariant;
+    final isDark = theme.brightness == Brightness.dark;
+    final activeColor = theme.colorScheme.onSurface;
+    final inactiveColor = theme.colorScheme.onSurfaceVariant;
+    final activeHalo = selected
+        ? (isDark
+            ? Colors.white.withValues(alpha: 0.10)
+            : Colors.black.withValues(alpha: 0.06))
+        : Colors.transparent;
 
     return Semantics(
       button: true,
@@ -124,49 +121,27 @@ class _DockTabItem extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(24),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 280),
+            duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
-            constraints: const BoxConstraints(minWidth: 54, minHeight: 48),
-            padding: EdgeInsets.symmetric(
-              horizontal: selected ? 18 : 15,
-              vertical: 10,
-            ),
+            width: 52,
+            height: 48,
             decoration: BoxDecoration(
-              color: selected ? activeBg : Colors.transparent,
-              borderRadius: BorderRadius.circular(28),
+              color: activeHalo,
+              borderRadius: BorderRadius.circular(24),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedScale(
-                  scale: selected ? 1.08 : 1.0,
-                  duration: const Duration(milliseconds: 240),
-                  curve: Curves.easeOutBack,
-                  child: Icon(
-                    selected ? destination.selectedIcon : destination.icon,
-                    size: 21,
-                    color: selected ? activeFg : inactiveFg,
-                  ),
+            child: Center(
+              child: AnimatedScale(
+                scale: selected ? 1.08 : 1.0,
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutBack,
+                child: Icon(
+                  selected ? destination.selectedIcon : destination.icon,
+                  size: 24,
+                  color: selected ? activeColor : inactiveColor,
                 ),
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 260),
-                  curve: Curves.easeOutCubic,
-                  child: selected
-                      ? Padding(
-                          padding: const EdgeInsets.only(left: 8),
-                          child: Text(
-                            destination.label,
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              color: activeFg,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -175,90 +150,37 @@ class _DockTabItem extends StatelessWidget {
   }
 }
 
-class _TrailingDestinationCircle extends StatelessWidget {
-  const _TrailingDestinationCircle({
-    required this.destination,
-    required this.selected,
-    required this.shadowColor,
-    required this.onTap,
-  });
+class _DockCreateButton extends StatelessWidget {
+  const _DockCreateButton({required this.onTap});
 
-  final DockDestination destination;
-  final bool selected;
-  final Color shadowColor;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final activeBg = theme.colorScheme.primary;
-    final activeFg = theme.colorScheme.onPrimary;
-    final inactiveFg = theme.colorScheme.onSurface;
+    final bg = isDark ? Colors.white : theme.colorScheme.primary;
+    final fg = isDark ? Colors.black : Colors.white;
 
     return Semantics(
       button: true,
-      selected: selected,
       excludeSemantics: true,
-      label: destination.label,
-      child: selected
-          ? Material(
-              color: activeBg,
-              shape: CircleBorder(
-                side: BorderSide(
-                  color: Colors.white.withValues(alpha: isDark ? 0.18 : 0.25),
-                ),
-              ),
-              child: InkWell(
-                onTap: onTap,
-                customBorder: const CircleBorder(),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 260),
-                  curve: Curves.easeOutCubic,
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: shadowColor,
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: AnimatedScale(
-                      scale: 1.08,
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutBack,
-                      child: Icon(
-                        destination.selectedIcon,
-                        size: 24,
-                        color: activeFg,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            )
-          : LiquidGlassSurface(
-              borderRadius: 28,
-              blurSigma: 26,
-              onTap: onTap,
-              padding: EdgeInsets.zero,
-              child: SizedBox(
-                width: 56,
-                height: 56,
-                child: Center(
-                  child: Icon(
-                    destination.icon,
-                    size: 24,
-                    color: inactiveFg,
-                  ),
-                ),
-              ),
+      label: 'Create post or upload',
+      child: Material(
+        color: bg,
+        shape: const CircleBorder(),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Center(
+              child: Icon(Icons.add_rounded, size: 26, color: fg),
             ),
+          ),
+        ),
+      ),
     );
   }
 }

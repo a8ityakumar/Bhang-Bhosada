@@ -2,19 +2,26 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
-/// Pure OLED-black canvas in dark mode and airy alabaster backdrop in light mode,
-/// tuned for high-contrast smoked/frosted [LiquidGlassSurface] elevation.
+/// Pure OLED `#000000` black canvas in dark mode and airy alabaster backdrop
+/// in light mode for high-contrast [LiquidGlassSurface] elevation.
 class LiquidBackground extends StatelessWidget {
   /// Creates a [LiquidBackground].
   const LiquidBackground({super.key, required this.child});
 
-  /// Foreground content rendered over the backdrop.
+  /// Foreground content rendered over the canvas.
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+
+    if (isDark) {
+      return ColoredBox(
+        color: Colors.black,
+        child: child,
+      );
+    }
 
     return Stack(
       children: [
@@ -33,9 +40,7 @@ class LiquidBackground extends StatelessWidget {
                   center: const Alignment(0, -0.35),
                   radius: 1.0,
                   colors: <Color>[
-                    isDark
-                        ? Colors.white.withValues(alpha: 0.032)
-                        : Colors.white.withValues(alpha: 0.85),
+                    Colors.white.withValues(alpha: 0.85),
                     theme.scaffoldBackgroundColor.withValues(alpha: 0),
                   ],
                 ),
@@ -49,7 +54,7 @@ class LiquidBackground extends StatelessWidget {
   }
 }
 
-/// Smoked obsidian / frosted crystal container with backdrop blur, specular
+/// Smoked pure-black / frosted crystal container with backdrop blur, specular
 /// hairline rim, and crisp shadow separation.
 class LiquidGlassSurface extends StatelessWidget {
   /// Creates a [LiquidGlassSurface].
@@ -92,20 +97,20 @@ class LiquidGlassSurface extends StatelessWidget {
     final radius = BorderRadius.circular(borderRadius);
 
     final topColor = tintColor != null
-        ? tintColor!.withValues(alpha: isDark ? 0.88 : 0.90)
+        ? tintColor!.withValues(alpha: isDark ? 0.92 : 0.90)
         : (isDark
-            ? const Color(0xFF131317).withValues(alpha: 0.90)
+            ? const Color(0xFF0D0D10).withValues(alpha: 0.94)
             : Colors.white.withValues(alpha: 0.92));
     final bottomColor = tintColor != null
-        ? tintColor!.withValues(alpha: isDark ? 0.94 : 0.82)
+        ? tintColor!.withValues(alpha: isDark ? 0.96 : 0.82)
         : (isDark
-            ? const Color(0xFF09090C).withValues(alpha: 0.96)
+            ? const Color(0xFF060608).withValues(alpha: 0.98)
             : const Color(0xFFF8F9FC).withValues(alpha: 0.84));
     final rimColor = borderColor ??
         (isDark
-            ? Colors.white.withValues(alpha: 0.11)
+            ? Colors.white.withValues(alpha: 0.12)
             : Colors.white.withValues(alpha: 0.96));
-    final shadowColor = Colors.black.withValues(alpha: isDark ? 0.65 : 0.06);
+    final shadowColor = Colors.black.withValues(alpha: isDark ? 0.80 : 0.06);
 
     final inner =
         padding != null ? Padding(padding: padding!, child: child) : child;
@@ -116,8 +121,8 @@ class LiquidGlassSurface extends StatelessWidget {
         boxShadow: <BoxShadow>[
           BoxShadow(
             color: shadowColor,
-            blurRadius: isDark ? 28 : 22,
-            offset: const Offset(0, 10),
+            blurRadius: isDark ? 24 : 22,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
@@ -185,7 +190,7 @@ class LiquidPillChip extends StatelessWidget {
     final bg = selected
         ? theme.colorScheme.primary
         : (isDark
-            ? const Color(0xFF111115)
+            ? const Color(0xFF0A0A0D)
             : Colors.white.withValues(alpha: 0.88));
     final fg = selected
         ? theme.colorScheme.onPrimary
@@ -193,7 +198,7 @@ class LiquidPillChip extends StatelessWidget {
     final border = selected
         ? theme.colorScheme.primary
         : (isDark
-            ? Colors.white.withValues(alpha: 0.12)
+            ? Colors.white.withValues(alpha: 0.14)
             : theme.colorScheme.outlineVariant);
 
     return Semantics(
@@ -244,7 +249,7 @@ class LiquidPillChip extends StatelessWidget {
   }
 }
 
-/// Frosted glass top app bar tuned for pure black OLED dark mode and crisp light mode.
+/// Frosted glass top app bar tuned for pure pitch-black `#000000` OLED dark mode.
 class LiquidGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// Creates a [LiquidGlassAppBar].
   const LiquidGlassAppBar({
@@ -272,9 +277,8 @@ class LiquidGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
         filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
         child: Container(
           decoration: BoxDecoration(
-            color: theme.scaffoldBackgroundColor.withValues(
-              alpha: isDark ? 0.84 : 0.82,
-            ),
+            color: (isDark ? Colors.black : theme.scaffoldBackgroundColor)
+                .withValues(alpha: isDark ? 0.90 : 0.84),
             border: Border(
               bottom: BorderSide(
                 color: isDark

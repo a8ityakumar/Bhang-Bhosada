@@ -6,12 +6,13 @@ import '../../../../data/repositories/profile_repository.dart';
 import '../../../core/widgets/floating_pill_dock.dart';
 import '../../../core/widgets/liquid_glass.dart';
 import '../../auth/views/auth_sheet.dart';
+import '../../composer/views/composer_sheet.dart';
 import '../../explore/views/explore_page.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/feed_page.dart';
 import '../../profile/views/profile_page.dart';
 
-/// Root shell with pitch-black OLED liquid-glass canvas, swipeable pages, and floating pill dock.
+/// Root shell with pure pitch-black OLED canvas, swipeable pages, and floating pill dock.
 class HomeShell extends StatefulWidget {
   /// Creates a [HomeShell].
   const HomeShell({
@@ -46,17 +47,16 @@ class _HomeShellState extends State<HomeShell> {
       selectedIcon: Icons.home_rounded,
     ),
     DockDestination(
+      label: 'Search',
+      icon: Icons.search_rounded,
+      selectedIcon: Icons.search_rounded,
+    ),
+    DockDestination(
       label: 'Space',
       icon: Icons.person_outline_rounded,
       selectedIcon: Icons.person_rounded,
     ),
   ];
-
-  static const DockDestination _searchDestination = DockDestination(
-    label: 'Search',
-    icon: Icons.search_rounded,
-    selectedIcon: Icons.search_rounded,
-  );
 
   @override
   void initState() {
@@ -89,9 +89,21 @@ class _HomeShellState extends State<HomeShell> {
     setState(() => _selectedIndex = index);
     _pageController.animateToPage(
       index,
-      duration: const Duration(milliseconds: 320),
+      duration: const Duration(milliseconds: 300),
       curve: Curves.easeOutCubic,
     );
+  }
+
+  Future<void> _openCreateComposer() async {
+    if (!await _ensureSignedIn() || !mounted) return;
+    final created = await ComposerSheet.show(
+      context,
+      feedRepository: widget.feedRepository,
+    );
+    if (created != null && mounted) {
+      _feedViewModel.prependPost(created);
+      _selectTab(0);
+    }
   }
 
   @override
@@ -103,12 +115,8 @@ class _HomeShellState extends State<HomeShell> {
         authRepository: widget.authRepository,
         profileRepository: widget.profileRepository,
         onEnsureSignedIn: _ensureSignedIn,
-      ),
-      ProfilePage(
-        authRepository: widget.authRepository,
-        profileRepository: widget.profileRepository,
-        feedRepository: widget.feedRepository,
-        feedViewModel: _feedViewModel,
+        onOpenProfileTab: () => _selectTab(2),
+        onCreateTap: _openCreateComposer,
       ),
       ExplorePage(
         viewModel: _feedViewModel,
@@ -116,6 +124,12 @@ class _HomeShellState extends State<HomeShell> {
         authRepository: widget.authRepository,
         profileRepository: widget.profileRepository,
         onEnsureSignedIn: _ensureSignedIn,
+      ),
+      ProfilePage(
+        authRepository: widget.authRepository,
+        profileRepository: widget.profileRepository,
+        feedRepository: widget.feedRepository,
+        feedViewModel: _feedViewModel,
       ),
     ];
 
@@ -139,9 +153,9 @@ class _HomeShellState extends State<HomeShell> {
               bottom: 0,
               child: FloatingPillDock(
                 destinations: _destinations,
-                trailingDestination: _searchDestination,
                 selectedIndex: _selectedIndex,
                 onSelect: _selectTab,
+                onCreateTap: _openCreateComposer,
               ),
             ),
           ],
