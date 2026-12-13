@@ -267,4 +267,12 @@ class FeedRepository {
   RealtimeChannel watchFeedChanges(void Function() onChanged) {
     return _service.subscribeToPostChanges(onChanged);
   }
+
+  /// Pins or unpins a post to the top of Home (Owner & Admin moderation).
+  Future<void> setPostPinned({
+    required String postId,
+    required bool isPinned,
+  }) {
+    return _service.setPostPinned(postId: postId, isPinned: isPinned);
+  }
 }

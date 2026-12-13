@@ -120,6 +120,8 @@ class AccountRepository extends ChangeNotifier {
         existing?.avatarUrl,
         metaAvatar,
       ]),
+      role: profile?.role ?? existing?.role ?? ProfileRole.member,
+      isVerified: profile?.isVerified ?? existing?.isVerified ?? false,
     );
 
     _upsertAccount(updated);
@@ -151,6 +153,8 @@ class AccountRepository extends ChangeNotifier {
         profile.avatarUrl,
         current.avatarUrl,
       ]),
+      role: profile.role,
+      isVerified: profile.isVerified,
     );
     _upsertAccount(next);
     await _saveToStorage();
@@ -159,7 +163,10 @@ class AccountRepository extends ChangeNotifier {
 
   /// Switches the active Supabase session to [userId] without revoking other
   /// saved accounts on this device.
-  Future<bool> switchToAccount(String userId) async {
+  Future<bool> switchToAccount(
+    String userId, {
+    bool recordCurrentBeforeSwitch = true,
+  }) async {
     await _ensureLoaded();
     final targetIndex = _accounts.indexWhere((a) => a.id == userId);
     if (targetIndex < 0) return false;
@@ -172,8 +179,10 @@ class AccountRepository extends ChangeNotifier {
       return true;
     }
 
-    // Persist the current session's latest refresh token before switching away.
-    await recordActiveSession();
+    if (recordCurrentBeforeSwitch) {
+      // Persist the current session's latest refresh token before switching away.
+      await recordActiveSession();
+    }
 
     _isSwitching = true;
     _errorMessage = null;
@@ -224,7 +233,10 @@ class AccountRepository extends ChangeNotifier {
 
     if (removingActive) {
       if (_accounts.isNotEmpty) {
-        final switched = await switchToAccount(_accounts.first.id);
+        final switched = await switchToAccount(
+          _accounts.first.id,
+          recordCurrentBeforeSwitch: false,
+        );
         if (!switched) {
           await _supabaseService.signOut(scope: SignOutScope.local);
         }
@@ -256,6 +268,8 @@ class AccountRepository extends ChangeNotifier {
             profile.avatarUrl,
             current.avatarUrl,
           ]),
+          role: profile.role,
+          isVerified: profile.isVerified,
         ),
       );
       await _saveToStorage();

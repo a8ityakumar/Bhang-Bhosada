@@ -12,6 +12,8 @@ class ProfileApiModel {
     this.statusNote = '',
     this.websiteUrl = '',
     this.avatarUrl,
+    this.role = ProfileRole.member,
+    this.isVerified = false,
   });
 
   /// Constructs a [ProfileApiModel] from a Supabase JSON map.
@@ -25,6 +27,8 @@ class ProfileApiModel {
       statusNote: (json['status_note'] as String?) ?? '',
       websiteUrl: (json['website_url'] as String?) ?? '',
       avatarUrl: json['avatar_url'] as String?,
+      role: ProfileRole.fromDbValue(json['role'] as String?),
+      isVerified: json['is_verified'] == true,
     );
   }
 
@@ -52,6 +56,12 @@ class ProfileApiModel {
   /// Optional avatar image URL.
   final String? avatarUrl;
 
+  /// Role tier (`owner`, `admin`, `member`).
+  final ProfileRole role;
+
+  /// Verified flag.
+  final bool isVerified;
+
   /// Converts this API model into a clean [AppProfile] domain object.
   AppProfile toDomain() {
     return AppProfile(
@@ -63,6 +73,8 @@ class ProfileApiModel {
       statusNote: statusNote,
       websiteUrl: websiteUrl,
       avatarUrl: avatarUrl,
+      role: role,
+      isVerified: isVerified,
     );
   }
 }

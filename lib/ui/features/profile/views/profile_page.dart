@@ -18,6 +18,7 @@ import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/post_card.dart';
 import '../../feed/views/post_detail_sheet.dart';
 import '../view_models/profile_view_model.dart';
+import 'admin_console_sheet.dart';
 import 'author_profile_page.dart';
 import 'profile_header_widgets.dart';
 
@@ -90,6 +91,17 @@ class _ProfilePageState extends State<ProfilePage> {
       return;
     }
     await _viewModel.signOut();
+  }
+
+  Future<void> _openAdminConsole() async {
+    await AdminConsoleSheet.show(
+      context,
+      profileRepository: widget.profileRepository,
+      onAccessUpdated: () {
+        _viewModel.load();
+        widget.feedViewModel.refresh(silent: true);
+      },
+    );
   }
 
   Future<void> _openSignIn() async {
@@ -447,6 +459,12 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ),
             actions: [
+              if (profile.isOwner)
+                IconButton(
+                  tooltip: 'Open Owner Console',
+                  onPressed: _openAdminConsole,
+                  icon: const Icon(Icons.admin_panel_settings_outlined),
+                ),
               TextButton(
                 onPressed: _handleSignOut,
                 child: const Text('Sign Out'),
@@ -478,6 +496,13 @@ class _ProfilePageState extends State<ProfilePage> {
                               onPrimaryAction: _openEditProfile,
                               onSecondaryAction: () => _shareProfile(profile),
                             ),
+                            if (profile.isOwner) ...[
+                              const SizedBox(height: 12),
+                              _OwnerConsoleCard(onTap: _openAdminConsole),
+                            ] else if (profile.isAdmin) ...[
+                              const SizedBox(height: 12),
+                              const _AdminPowersBanner(),
+                            ],
                             const SizedBox(height: 14),
                             ProfileSegmentBar(
                               labels: const <String>[
@@ -552,9 +577,11 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _buildCard(BuildContext context, Post post) {
+    final canModerate = widget.feedViewModel.currentUserIsStaff;
     return PostCard(
       post: post,
       isOwner: widget.feedViewModel.currentUserId == post.authorId,
+      canModerate: canModerate,
       onToggleLike: () async {
         await widget.feedViewModel.toggleLike(post);
         await _viewModel.load();
@@ -565,6 +592,12 @@ class _ProfilePageState extends State<ProfilePage> {
       },
       onShare: () => PostActionsHelper.sharePost(context, post),
       onOpenAttachment: () => PostActionsHelper.openAttachment(context, post),
+      onTogglePin: canModerate
+          ? () async {
+              await widget.feedViewModel.togglePin(post);
+              if (mounted) await _viewModel.load();
+            }
+          : null,
       onDelete: () async {
         final ok = await PostActionsHelper.confirmDelete(context, post);
         if (!ok) return;
@@ -576,10 +609,111 @@ class _ProfilePageState extends State<ProfilePage> {
         post: post,
         feedRepository: widget.feedRepository,
         authRepository: widget.authRepository,
+        canModerate: canModerate,
         onCommentCountDelta: (delta) {
           widget.feedViewModel.incrementCommentCount(post.id, delta);
           _viewModel.load();
         },
+      ),
+    );
+  }
+}
+
+class _OwnerConsoleCard extends StatelessWidget {
+  const _OwnerConsoleCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final accent = isDark ? const Color(0xFFFAD15A) : const Color(0xFF704200);
+    final bg = isDark ? const Color(0xFF171204) : const Color(0xFFFFF7E0);
+    final border = accent.withValues(alpha: 0.35);
+
+    return Semantics(
+      button: true,
+      label: 'Owner Console. Promote Admins and verify member profiles',
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: border),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.admin_panel_settings_rounded, color: accent),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Owner Console',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Manage Admins, verify profiles & moderate everything',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: accent),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AdminPowersBanner extends StatelessWidget {
+  const _AdminPowersBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final accent = isDark ? const Color(0xFF7CC0FF) : const Color(0xFF0B4699);
+    final bg = isDark ? const Color(0xFF081422) : const Color(0xFFEAF4FF);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: accent.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.verified_user_rounded, size: 20, color: accent),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Admin powers active — you can pin announcements and moderate posts or comments.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

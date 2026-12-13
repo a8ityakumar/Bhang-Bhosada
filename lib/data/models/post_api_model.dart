@@ -21,6 +21,7 @@ class PostApiModel {
     this.likeUserIds = const <String>[],
     this.bookmarkUserIds = const <String>[],
     this.commentCount = 0,
+    this.isPinned = false,
   });
 
   /// Constructs a [PostApiModel] from a Supabase JSON map.
@@ -73,6 +74,7 @@ class PostApiModel {
       likeUserIds: likeIds,
       bookmarkUserIds: bookmarkIds,
       commentCount: parsedCommentCount,
+      isPinned: json['is_pinned'] == true,
     );
   }
 
@@ -118,6 +120,9 @@ class PostApiModel {
   /// Total comment count.
   final int commentCount;
 
+  /// Whether this post is pinned by staff.
+  final bool isPinned;
+
   /// Converts this API model into a clean [Post] domain object.
   Post toDomain({String? currentUserId}) {
     final resolvedAuthor = author?.toDomain() ??
@@ -144,6 +149,7 @@ class PostApiModel {
           currentUserId != null && likeUserIds.contains(currentUserId),
       isBookmarkedByMe:
           currentUserId != null && bookmarkUserIds.contains(currentUserId),
+      isPinned: isPinned,
     );
   }
 }

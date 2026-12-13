@@ -116,6 +116,18 @@ class _ExplorePageState extends State<ExplorePage> {
     }
   }
 
+  Future<void> _handleTogglePin(Post post) async {
+    try {
+      await widget.viewModel.togglePin(post);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not update pin state.')),
+        );
+      }
+    }
+  }
+
   void _openAuthor(Post post) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -337,6 +349,7 @@ class _ExplorePageState extends State<ExplorePage> {
                             post: results[i],
                             isOwner: widget.viewModel.currentUserId ==
                                 results[i].authorId,
+                            canModerate: widget.viewModel.currentUserIsStaff,
                             onAuthorTap: () => _openAuthor(results[i]),
                             onToggleLike: () => _handleLike(results[i]),
                             onToggleBookmark: () => _handleBookmark(results[i]),
@@ -349,12 +362,16 @@ class _ExplorePageState extends State<ExplorePage> {
                               context,
                               results[i],
                             ),
+                            onTogglePin: widget.viewModel.currentUserIsStaff
+                                ? () => _handleTogglePin(results[i])
+                                : null,
                             onDelete: () => _handleDelete(results[i]),
                             onOpenComments: () => PostDetailSheet.show(
                               context,
                               post: results[i],
                               feedRepository: widget.feedRepository,
                               authRepository: widget.authRepository,
+                              canModerate: widget.viewModel.currentUserIsStaff,
                               onCommentCountDelta: (delta) =>
                                   widget.viewModel.incrementCommentCount(
                                 results[i].id,

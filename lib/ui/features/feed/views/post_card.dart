@@ -5,6 +5,7 @@ import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/widgets/file_attachment_card.dart';
 import '../../../core/widgets/liquid_glass.dart';
+import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/user_avatar.dart';
 
 /// Editorial social feed card / timeline row displaying a [Post], its media/file,
@@ -17,11 +18,13 @@ class PostCard extends StatelessWidget {
     required this.isOwner,
     required this.onToggleLike,
     required this.onOpenComments,
+    this.canModerate = false,
     this.flatTimeline = false,
     this.onToggleBookmark,
     this.onShare,
     this.onAuthorTap,
     this.onOpenAttachment,
+    this.onTogglePin,
     this.onDelete,
   });
 
@@ -30,6 +33,9 @@ class PostCard extends StatelessWidget {
 
   /// Whether the signed-in user authored this post.
   final bool isOwner;
+
+  /// Whether the signed-in viewer is an Owner or Admin with moderation access.
+  final bool canModerate;
 
   /// Renders as a flat edge-to-edge timeline row instead of a boxed card.
   final bool flatTimeline;
@@ -52,7 +58,10 @@ class PostCard extends StatelessWidget {
   /// Called when the user taps an attached file or image.
   final VoidCallback? onOpenAttachment;
 
-  /// Called when the post author chooses to delete this post.
+  /// Called when an Owner or Admin chooses to pin/unpin this post.
+  final VoidCallback? onTogglePin;
+
+  /// Called when the post author or staff moderator chooses to delete this post.
   final VoidCallback? onDelete;
 
   String _formatTimestamp(DateTime dt) {
@@ -107,6 +116,7 @@ class PostCard extends StatelessWidget {
                   letterSpacing: -0.1,
                 ),
               ),
+              RoleBadge(profile: post.author, compact: true),
               Text(
                 '· ${_formatTimestamp(post.createdAt)}',
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -165,9 +175,23 @@ class PostCard extends StatelessWidget {
                   ),
                 ),
         ),
-        if (isOwner && onDelete != null)
+        if (canModerate && onTogglePin != null)
           IconButton(
-            tooltip: 'Delete post',
+            tooltip: post.isPinned ? 'Unpin post' : 'Pin post to top',
+            onPressed: onTogglePin,
+            icon: Icon(
+              post.isPinned
+                  ? Icons.push_pin_rounded
+                  : Icons.push_pin_outlined,
+              size: 18,
+              color: post.isPinned
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        if ((isOwner || canModerate) && onDelete != null)
+          IconButton(
+            tooltip: isOwner ? 'Delete post' : 'Remove post (Moderation)',
             onPressed: onDelete,
             icon: Icon(
               Icons.delete_outline_rounded,
@@ -178,9 +202,35 @@ class PostCard extends StatelessWidget {
       ],
     );
 
+    final pinnedAccent =
+        isDark ? const Color(0xFFFAD15A) : theme.colorScheme.primary;
+
     final bodyIndent = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (post.isPinned)
+          Padding(
+            padding: const EdgeInsets.only(left: 50, bottom: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.push_pin_rounded,
+                  size: 12,
+                  color: pinnedAccent,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  'Pinned announcement',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: pinnedAccent,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+              ],
+            ),
+          ),
         headerRow,
         Padding(
           padding: const EdgeInsets.only(left: 50),

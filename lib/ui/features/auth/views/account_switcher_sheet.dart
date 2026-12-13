@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../../data/repositories/account_repository.dart';
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../../domain/models/saved_account.dart';
+import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/user_avatar.dart';
 import 'auth_sheet.dart';
 
@@ -285,13 +286,25 @@ class _AccountRow extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              account.primaryLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 2,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  account.primaryLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                RoleBadge.fromRole(
+                                  role: account.role,
+                                  isVerified: account.isVerified,
+                                  compact: true,
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 2),
                             Text(

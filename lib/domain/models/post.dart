@@ -23,6 +23,7 @@ class Post {
     this.commentCount = 0,
     this.isLikedByMe = false,
     this.isBookmarkedByMe = false,
+    this.isPinned = false,
   });
 
   /// The unique post identifier.
@@ -70,6 +71,9 @@ class Post {
   /// Whether the currently signed-in user has saved this post.
   final bool isBookmarkedByMe;
 
+  /// Whether an Owner or Admin pinned this post to the top of the Home feed.
+  final bool isPinned;
+
   /// Whether this post includes a file or media attachment.
   bool get hasAttachment => mediaUrl != null && mediaUrl!.isNotEmpty;
 
@@ -79,6 +83,7 @@ class Post {
     int? commentCount,
     bool? isLikedByMe,
     bool? isBookmarkedByMe,
+    bool? isPinned,
   }) {
     return Post(
       id: id,
@@ -96,6 +101,7 @@ class Post {
       commentCount: commentCount ?? this.commentCount,
       isLikedByMe: isLikedByMe ?? this.isLikedByMe,
       isBookmarkedByMe: isBookmarkedByMe ?? this.isBookmarkedByMe,
+      isPinned: isPinned ?? this.isPinned,
     );
   }
 

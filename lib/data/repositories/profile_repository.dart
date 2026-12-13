@@ -81,6 +81,20 @@ class ProfileRepository {
     return ProfileApiModel.fromJson(json).toDomain();
   }
 
+  /// Owner-only update for a member's [role] (`admin` or `member`) and verification.
+  Future<AppProfile> setProfileAccess({
+    required String targetUserId,
+    required ProfileRole role,
+    required bool isVerified,
+  }) async {
+    final json = await _service.setProfileAccess(
+      targetUserId: targetUserId,
+      role: role.dbValue,
+      isVerified: isVerified,
+    );
+    return ProfileApiModel.fromJson(json).toDomain();
+  }
+
   /// Returns aggregate follower and following counts for [userId].
   Future<({int followers, int following})> getFollowCounts(String userId) {
     return _service.fetchFollowCounts(userId);

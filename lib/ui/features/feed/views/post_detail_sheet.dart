@@ -5,6 +5,7 @@ import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../domain/models/post.dart';
 import '../../../../domain/models/post_comment.dart';
+import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../auth/views/auth_sheet.dart';
 
@@ -17,6 +18,7 @@ class PostDetailSheet extends StatefulWidget {
     required this.feedRepository,
     required this.authRepository,
     required this.onCommentCountDelta,
+    this.canModerate = false,
   });
 
   /// The post whose comments are displayed.
@@ -31,6 +33,9 @@ class PostDetailSheet extends StatefulWidget {
   /// Callback notifying the parent feed when a comment is added or deleted.
   final ValueChanged<int> onCommentCountDelta;
 
+  /// Whether an Owner or Admin can moderate (delete) any comment.
+  final bool canModerate;
+
   /// Presents [PostDetailSheet] modally.
   static Future<void> show(
     BuildContext context, {
@@ -38,6 +43,7 @@ class PostDetailSheet extends StatefulWidget {
     required FeedRepository feedRepository,
     required AuthRepository authRepository,
     required ValueChanged<int> onCommentCountDelta,
+    bool canModerate = false,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -49,6 +55,7 @@ class PostDetailSheet extends StatefulWidget {
         feedRepository: feedRepository,
         authRepository: authRepository,
         onCommentCountDelta: onCommentCountDelta,
+        canModerate: canModerate,
       ),
     );
   }
@@ -247,6 +254,10 @@ class _PostDetailSheetState extends State<PostDetailSheet> {
                                                 fontWeight: FontWeight.w600,
                                               ),
                                             ),
+                                            RoleBadge(
+                                              profile: comment.author,
+                                              compact: true,
+                                            ),
                                             Text(
                                               DateFormat('MMM d, HH:mm')
                                                   .format(comment.createdAt),
@@ -266,9 +277,11 @@ class _PostDetailSheetState extends State<PostDetailSheet> {
                                       ],
                                     ),
                                   ),
-                                  if (isMine)
+                                  if (isMine || widget.canModerate)
                                     IconButton(
-                                      tooltip: 'Delete comment',
+                                      tooltip: isMine
+                                          ? 'Delete comment'
+                                          : 'Remove comment (Moderation)',
                                       onPressed: () => _deleteComment(comment),
                                       icon: const Icon(
                                         Icons.delete_outline_rounded,

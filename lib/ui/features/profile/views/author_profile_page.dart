@@ -270,9 +270,11 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
   }
 
   Widget _buildCard(BuildContext context, Post post) {
+    final canModerate = widget.feedViewModel.currentUserIsStaff;
     return PostCard(
       post: post,
       isOwner: widget.feedViewModel.currentUserId == post.authorId,
+      canModerate: canModerate,
       onToggleLike: () async {
         if (!await widget.onEnsureSignedIn()) return;
         await widget.feedViewModel.toggleLike(post);
@@ -283,6 +285,9 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
       },
       onShare: () => PostActionsHelper.sharePost(context, post),
       onOpenAttachment: () => PostActionsHelper.openAttachment(context, post),
+      onTogglePin: canModerate
+          ? () => widget.feedViewModel.togglePin(post)
+          : null,
       onDelete: () async {
         final ok = await PostActionsHelper.confirmDelete(context, post);
         if (ok) await widget.feedViewModel.deletePost(post);
@@ -292,6 +297,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
         post: post,
         feedRepository: widget.feedRepository,
         authRepository: widget.authRepository,
+        canModerate: canModerate,
         onCommentCountDelta: (delta) =>
             widget.feedViewModel.incrementCommentCount(post.id, delta),
       ),

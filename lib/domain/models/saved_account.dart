@@ -1,3 +1,5 @@
+import 'app_profile.dart';
+
 /// Lightweight local snapshot of a signed-in OpenCampus account used for fast
 /// multi-account switching via saved Supabase refresh tokens.
 class SavedAccount {
@@ -10,6 +12,8 @@ class SavedAccount {
     this.displayName,
     this.username,
     this.avatarUrl,
+    this.role = ProfileRole.member,
+    this.isVerified = false,
   });
 
   /// Supabase Auth user UUID (`profiles.id`).
@@ -32,6 +36,12 @@ class SavedAccount {
 
   /// Public URL of the member's profile photo (DP).
   final String? avatarUrl;
+
+  /// Cached privilege role (`owner`, `admin`, `member`).
+  final ProfileRole role;
+
+  /// Cached verified badge flag.
+  final bool isVerified;
 
   /// Human-friendly display title for rows and avatar fallback initials.
   String get primaryLabel {
@@ -68,6 +78,8 @@ class SavedAccount {
       displayName: json['display_name']?.toString(),
       username: json['username']?.toString(),
       avatarUrl: json['avatar_url']?.toString(),
+      role: ProfileRole.fromDbValue(json['role']?.toString()),
+      isVerified: json['is_verified'] == true,
     );
   }
 
@@ -81,6 +93,8 @@ class SavedAccount {
       'display_name': displayName,
       'username': username,
       'avatar_url': avatarUrl,
+      'role': role.dbValue,
+      'is_verified': isVerified,
     };
   }
 
@@ -92,6 +106,8 @@ class SavedAccount {
     String? displayName,
     String? username,
     String? avatarUrl,
+    ProfileRole? role,
+    bool? isVerified,
   }) {
     return SavedAccount(
       id: id,
@@ -101,6 +117,8 @@ class SavedAccount {
       displayName: displayName ?? this.displayName,
       username: username ?? this.username,
       avatarUrl: avatarUrl ?? this.avatarUrl,
+      role: role ?? this.role,
+      isVerified: isVerified ?? this.isVerified,
     );
   }
 }

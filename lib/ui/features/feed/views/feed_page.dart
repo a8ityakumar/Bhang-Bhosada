@@ -128,6 +128,18 @@ class _FeedPageState extends State<FeedPage> {
     }
   }
 
+  Future<void> _handleTogglePin(Post post) async {
+    try {
+      await widget.viewModel.togglePin(post);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not update pin state.')),
+        );
+      }
+    }
+  }
+
   void _openAuthorProfile(AppProfile author) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -282,6 +294,7 @@ class _FeedPageState extends State<FeedPage> {
                 post: targetPost,
                 feedRepository: widget.feedRepository,
                 authRepository: widget.authRepository,
+                canModerate: widget.viewModel.currentUserIsStaff,
                 onCommentCountDelta: (delta) =>
                     widget.viewModel.incrementCommentCount(targetPost.id, delta),
               );
@@ -323,21 +336,25 @@ class _FeedPageState extends State<FeedPage> {
   }
 
   Widget _buildTimelinePost(Post post) {
+    final canModerate = widget.viewModel.currentUserIsStaff;
     return PostCard(
       post: post,
       flatTimeline: true,
       isOwner: widget.viewModel.currentUserId == post.authorId,
+      canModerate: canModerate,
       onAuthorTap: () => _openAuthorProfile(post.author),
       onToggleLike: () => _handleLike(post),
       onToggleBookmark: () => _handleBookmark(post),
       onShare: () => PostActionsHelper.sharePost(context, post),
       onOpenAttachment: () => PostActionsHelper.openAttachment(context, post),
+      onTogglePin: canModerate ? () => _handleTogglePin(post) : null,
       onDelete: () => _confirmDelete(post),
       onOpenComments: () => PostDetailSheet.show(
         context,
         post: post,
         feedRepository: widget.feedRepository,
         authRepository: widget.authRepository,
+        canModerate: canModerate,
         onCommentCountDelta: (delta) =>
             widget.viewModel.incrementCommentCount(post.id, delta),
       ),

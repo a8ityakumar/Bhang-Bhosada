@@ -11,10 +11,17 @@ class SupabaseService {
 
   final SupabaseClient _client;
 
-  static const String _profileColumns =
+  static const String _legacyProfileColumns =
       'id, username, display_name, campus_tag, bio, status_note, website_url, avatar_url';
 
-  static const String _postSelect = '''
+  static const String _profileColumns =
+      '$_legacyProfileColumns, role, is_verified';
+
+  static String _buildPostSelect({required bool includeExtended}) {
+    final profileCols =
+        includeExtended ? _profileColumns : _legacyProfileColumns;
+    final pinCol = includeExtended ? 'is_pinned,' : '';
+    return '''
     id,
     author_id,
     caption,
@@ -24,12 +31,36 @@ class SupabaseService {
     file_name,
     file_size_bytes,
     mime_type,
+    $pinCol
     created_at,
-    profiles!posts_author_id_fkey($_profileColumns),
+    profiles!posts_author_id_fkey($profileCols),
     post_likes(user_id),
     post_bookmarks(user_id),
     comments(count)
   ''';
+  }
+
+  bool _isMissingColumnError(PostgrestException error) {
+    final code = error.code ?? '';
+    final msg = error.message.toLowerCase();
+    return code == '42703' ||
+        code == 'PGRST204' ||
+        msg.contains('does not exist') ||
+        msg.contains('could not find');
+  }
+
+  Future<T> _withSchemaFallback<T>(
+    Future<T> Function(bool includeExtended) run,
+  ) async {
+    try {
+      return await run(true);
+    } on PostgrestException catch (error) {
+      if (_isMissingColumnError(error)) {
+        return run(false);
+      }
+      rethrow;
+    }
+  }
 
   /// Returns the currently authenticated user, or `null` when signed out.
   User? get currentUser => _client.auth.currentUser;
@@ -94,29 +125,61 @@ class SupabaseService {
 
   /// Fetches a single profile row for [userId].
   Future<Map<String, dynamic>?> fetchProfile(String userId) {
-    return _client
-        .from('profiles')
-        .select(_profileColumns)
-        .eq('id', userId)
-        .maybeSingle();
+    return _withSchemaFallback(
+      (ext) => _client
+          .from('profiles')
+          .select(ext ? _profileColumns : _legacyProfileColumns)
+          .eq('id', userId)
+          .maybeSingle(),
+    );
   }
 
   /// Fetches directory profiles ordered by most recently updated.
   Future<List<Map<String, dynamic>>> fetchAllProfiles({int limit = 100}) {
-    return _client
-        .from('profiles')
-        .select(_profileColumns)
-        .order('updated_at', ascending: false)
-        .limit(limit);
+    return _withSchemaFallback(
+      (ext) => _client
+          .from('profiles')
+          .select(ext ? _profileColumns : _legacyProfileColumns)
+          .order('updated_at', ascending: false)
+          .limit(limit),
+    );
   }
 
   /// Fetches profiles for a list of member [userIds].
   Future<List<Map<String, dynamic>>> fetchProfilesByIds(List<String> userIds) {
     if (userIds.isEmpty) return Future<List<Map<String, dynamic>>>.value(const []);
-    return _client
-        .from('profiles')
-        .select(_profileColumns)
-        .inFilter('id', userIds);
+    return _withSchemaFallback(
+      (ext) => _client
+          .from('profiles')
+          .select(ext ? _profileColumns : _legacyProfileColumns)
+          .inFilter('id', userIds),
+    );
+  }
+
+  /// Updates [targetUserId]'s [role] (`admin` or `member`) and [isVerified] status.
+  /// Enforced server-side for the `owner` role only via `owner_set_profile_access`.
+  Future<Map<String, dynamic>> setProfileAccess({
+    required String targetUserId,
+    required String role,
+    required bool isVerified,
+  }) async {
+    final result = await _client.rpc(
+      'owner_set_profile_access',
+      params: <String, dynamic>{
+        'target_user_id': targetUserId,
+        'new_role': role,
+        'new_verified': isVerified,
+      },
+    );
+    if (result is Map<String, dynamic>) {
+      return result;
+    }
+    if (result is Map) {
+      return Map<String, dynamic>.from(result);
+    }
+    final refreshed = await fetchProfile(targetUserId);
+    if (refreshed != null) return refreshed;
+    throw const PostgrestException(message: 'Could not read updated profile.');
   }
 
   /// Upserts profile fields for [userId].
@@ -150,11 +213,13 @@ class SupabaseService {
       payload['avatar_url'] = avatarUrl;
     }
 
-    return _client
-        .from('profiles')
-        .upsert(payload)
-        .select(_profileColumns)
-        .single();
+    return _withSchemaFallback(
+      (ext) => _client
+          .from('profiles')
+          .upsert(payload)
+          .select(ext ? _profileColumns : _legacyProfileColumns)
+          .single(),
+    );
   }
 
   /// Updates only the Instagram-style avatar status note bubble for [userId].
@@ -162,15 +227,17 @@ class SupabaseService {
     required String userId,
     required String statusNote,
   }) {
-    return _client
-        .from('profiles')
-        .update({
-          'status_note': statusNote.trim(),
-          'updated_at': DateTime.now().toUtc().toIso8601String(),
-        })
-        .eq('id', userId)
-        .select(_profileColumns)
-        .single();
+    return _withSchemaFallback(
+      (ext) => _client
+          .from('profiles')
+          .update({
+            'status_note': statusNote.trim(),
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', userId)
+          .select(ext ? _profileColumns : _legacyProfileColumns)
+          .single(),
+    );
   }
 
   /// Queries recent posts with embedded author profiles, likes, bookmarks, and comment counts.
@@ -179,34 +246,47 @@ class SupabaseService {
     String? authorIdFilter,
     int limit = 60,
   }) {
-    var query = _client.from('posts').select(_postSelect);
+    return _withSchemaFallback((ext) {
+      var query = _client
+          .from('posts')
+          .select(_buildPostSelect(includeExtended: ext));
 
-    if (mediaKindFilter != null && mediaKindFilter.isNotEmpty) {
-      query = query.eq('media_kind', mediaKindFilter);
-    }
-    if (authorIdFilter != null && authorIdFilter.isNotEmpty) {
-      query = query.eq('author_id', authorIdFilter);
-    }
+      if (mediaKindFilter != null && mediaKindFilter.isNotEmpty) {
+        query = query.eq('media_kind', mediaKindFilter);
+      }
+      if (authorIdFilter != null && authorIdFilter.isNotEmpty) {
+        query = query.eq('author_id', authorIdFilter);
+      }
 
-    return query.order('created_at', ascending: false).limit(limit);
+      if (ext) {
+        return query
+            .order('is_pinned', ascending: false)
+            .order('created_at', ascending: false)
+            .limit(limit);
+      }
+      return query.order('created_at', ascending: false).limit(limit);
+    });
   }
 
   /// Queries posts bookmarked by [userId].
-  Future<List<Map<String, dynamic>>> fetchBookmarkedPosts(String userId) async {
-    final rows = await _client
-        .from('post_bookmarks')
-        .select('post_id, posts!post_bookmarks_post_id_fkey($_postSelect)')
-        .eq('user_id', userId)
-        .order('created_at', ascending: false);
+  Future<List<Map<String, dynamic>>> fetchBookmarkedPosts(String userId) {
+    return _withSchemaFallback((ext) async {
+      final postSelect = _buildPostSelect(includeExtended: ext);
+      final rows = await _client
+          .from('post_bookmarks')
+          .select('post_id, posts!post_bookmarks_post_id_fkey($postSelect)')
+          .eq('user_id', userId)
+          .order('created_at', ascending: false);
 
-    final posts = <Map<String, dynamic>>[];
-    for (final row in rows) {
-      final postJson = row['posts'];
-      if (postJson is Map<String, dynamic>) {
-        posts.add(postJson);
+      final posts = <Map<String, dynamic>>[];
+      for (final row in rows) {
+        final postJson = row['posts'];
+        if (postJson is Map<String, dynamic>) {
+          posts.add(postJson);
+        }
       }
-    }
-    return posts;
+      return posts;
+    });
   }
 
   /// Uploads raw [bytes] to [storagePath] in the universal uploads bucket and returns the public URL.
@@ -246,20 +326,33 @@ class SupabaseService {
     int? fileSizeBytes,
     String? mimeType,
   }) {
+    return _withSchemaFallback(
+      (ext) => _client
+          .from('posts')
+          .insert({
+            'author_id': authorId,
+            'caption': caption.trim(),
+            'media_kind': mediaKind,
+            'media_url': mediaUrl,
+            'storage_path': storagePath,
+            'file_name': fileName,
+            'file_size_bytes': fileSizeBytes,
+            'mime_type': mimeType,
+          })
+          .select(_buildPostSelect(includeExtended: ext))
+          .single(),
+    );
+  }
+
+  /// Pins or unpins a post (enforced server-side for `owner` and `admin` roles).
+  Future<void> setPostPinned({
+    required String postId,
+    required bool isPinned,
+  }) {
     return _client
         .from('posts')
-        .insert({
-          'author_id': authorId,
-          'caption': caption.trim(),
-          'media_kind': mediaKind,
-          'media_url': mediaUrl,
-          'storage_path': storagePath,
-          'file_name': fileName,
-          'file_size_bytes': fileSizeBytes,
-          'mime_type': mimeType,
-        })
-        .select(_postSelect)
-        .single();
+        .update({'is_pinned': isPinned})
+        .eq('id', postId);
   }
 
   /// Deletes a post row by [postId].
@@ -306,18 +399,21 @@ class SupabaseService {
 
   /// Fetches comments for [postId] ordered oldest-first.
   Future<List<Map<String, dynamic>>> fetchComments(String postId) {
-    return _client
-        .from('comments')
-        .select('''
-          id,
-          post_id,
-          author_id,
-          body,
-          created_at,
-          profiles!comments_author_id_fkey($_profileColumns)
-        ''')
-        .eq('post_id', postId)
-        .order('created_at', ascending: true);
+    return _withSchemaFallback((ext) {
+      final profileCols = ext ? _profileColumns : _legacyProfileColumns;
+      return _client
+          .from('comments')
+          .select('''
+            id,
+            post_id,
+            author_id,
+            body,
+            created_at,
+            profiles!comments_author_id_fkey($profileCols)
+          ''')
+          .eq('post_id', postId)
+          .order('created_at', ascending: true);
+    });
   }
 
   /// Inserts a comment row on [postId] authored by [authorId].
@@ -326,22 +422,25 @@ class SupabaseService {
     required String authorId,
     required String body,
   }) {
-    return _client
-        .from('comments')
-        .insert({
-          'post_id': postId,
-          'author_id': authorId,
-          'body': body.trim(),
-        })
-        .select('''
-          id,
-          post_id,
-          author_id,
-          body,
-          created_at,
-          profiles!comments_author_id_fkey($_profileColumns)
-        ''')
-        .single();
+    return _withSchemaFallback((ext) {
+      final profileCols = ext ? _profileColumns : _legacyProfileColumns;
+      return _client
+          .from('comments')
+          .insert({
+            'post_id': postId,
+            'author_id': authorId,
+            'body': body.trim(),
+          })
+          .select('''
+            id,
+            post_id,
+            author_id,
+            body,
+            created_at,
+            profiles!comments_author_id_fkey($profileCols)
+          ''')
+          .single();
+    });
   }
 
   /// Deletes a comment by [commentId].
@@ -423,19 +522,22 @@ class SupabaseService {
     String userId, {
     int limit = 30,
   }) {
-    return _client
-        .from('post_likes')
-        .select('''
-          post_id,
-          user_id,
-          created_at,
-          profiles!post_likes_user_id_fkey($_profileColumns),
-          posts!post_likes_post_id_fkey!inner(id, author_id, caption, file_name)
-        ''')
-        .eq('posts.author_id', userId)
-        .neq('user_id', userId)
-        .order('created_at', ascending: false)
-        .limit(limit);
+    return _withSchemaFallback((ext) {
+      final profileCols = ext ? _profileColumns : _legacyProfileColumns;
+      return _client
+          .from('post_likes')
+          .select('''
+            post_id,
+            user_id,
+            created_at,
+            profiles!post_likes_user_id_fkey($profileCols),
+            posts!post_likes_post_id_fkey!inner(id, author_id, caption, file_name)
+          ''')
+          .eq('posts.author_id', userId)
+          .neq('user_id', userId)
+          .order('created_at', ascending: false)
+          .limit(limit);
+    });
   }
 
   /// Fetches recent comments left on [userId]'s posts by other members.
@@ -443,21 +545,24 @@ class SupabaseService {
     String userId, {
     int limit = 30,
   }) {
-    return _client
-        .from('comments')
-        .select('''
-          id,
-          post_id,
-          author_id,
-          body,
-          created_at,
-          profiles!comments_author_id_fkey($_profileColumns),
-          posts!comments_post_id_fkey!inner(id, author_id, caption, file_name)
-        ''')
-        .eq('posts.author_id', userId)
-        .neq('author_id', userId)
-        .order('created_at', ascending: false)
-        .limit(limit);
+    return _withSchemaFallback((ext) {
+      final profileCols = ext ? _profileColumns : _legacyProfileColumns;
+      return _client
+          .from('comments')
+          .select('''
+            id,
+            post_id,
+            author_id,
+            body,
+            created_at,
+            profiles!comments_author_id_fkey($profileCols),
+            posts!comments_post_id_fkey!inner(id, author_id, caption, file_name)
+          ''')
+          .eq('posts.author_id', userId)
+          .neq('author_id', userId)
+          .order('created_at', ascending: false)
+          .limit(limit);
+    });
   }
 
   /// Fetches recent followers for [userId] with their profile details.
@@ -465,16 +570,19 @@ class SupabaseService {
     String userId, {
     int limit = 30,
   }) {
-    return _client
-        .from('follows')
-        .select('''
-          follower_id,
-          created_at,
-          profiles!follows_follower_id_fkey($_profileColumns)
-        ''')
-        .eq('following_id', userId)
-        .order('created_at', ascending: false)
-        .limit(limit);
+    return _withSchemaFallback((ext) {
+      final profileCols = ext ? _profileColumns : _legacyProfileColumns;
+      return _client
+          .from('follows')
+          .select('''
+            follower_id,
+            created_at,
+            profiles!follows_follower_id_fkey($profileCols)
+          ''')
+          .eq('following_id', userId)
+          .order('created_at', ascending: false)
+          .limit(limit);
+    });
   }
 
   /// Subscribes to real-time INSERT/DELETE changes on `public.posts`.

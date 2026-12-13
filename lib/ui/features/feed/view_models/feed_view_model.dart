@@ -57,8 +57,16 @@ class FeedViewModel extends ChangeNotifier {
       displayName: saved.displayName ?? saved.primaryLabel,
       username: saved.username,
       avatarUrl: saved.avatarUrl,
+      role: saved.role,
+      isVerified: saved.isVerified,
     );
   }
+
+  /// Whether the active signed-in user has Owner or Admin moderation rights.
+  bool get currentUserIsStaff => currentProfile?.isStaff ?? false;
+
+  /// Whether the active signed-in user is a platform Owner.
+  bool get currentUserIsOwner => currentProfile?.isOwner ?? false;
 
   /// All loaded posts before local search or campus filtering.
   List<Post> get allPosts => _allPosts;
@@ -249,7 +257,7 @@ class FeedViewModel extends ChangeNotifier {
           _feedRepository.getNotifications(),
           profileRepo.getProfile(userId),
         ]);
-        _allPosts = results[0] as List<Post>;
+        _allPosts = _sortPosts(results[0] as List<Post>);
         _followingIds = results[1] as Set<String>;
         _notifications = results[2] as List<ActivityNotification>;
         _currentProfile = results[3] as AppProfile?;
@@ -257,7 +265,7 @@ class FeedViewModel extends ChangeNotifier {
           _accountRepository?.updateProfileSnapshot(_currentProfile!);
         }
       } else {
-        _allPosts = await postsFuture;
+        _allPosts = _sortPosts(await postsFuture);
         _followingIds = const <String>{};
         _notifications = const <ActivityNotification>[];
         _currentProfile = null;
@@ -303,10 +311,48 @@ class FeedViewModel extends ChangeNotifier {
     }
   }
 
-  /// Prepends a newly published [post] immediately after creation.
+  /// Prepends a newly published [post] immediately after creation while keeping
+  /// pinned staff posts above regular timeline posts.
   void prependPost(Post post) {
-    _allPosts = <Post>[post, ..._allPosts];
+    _allPosts = _sortPosts(<Post>[post, ..._allPosts]);
     notifyListeners();
+  }
+
+  /// Optimistically toggles pinned status of [post] (Owner & Admin moderation).
+  Future<void> togglePin(Post post) async {
+    final shouldPin = !post.isPinned;
+    final previous = _allPosts;
+    _allPosts = _sortPosts(
+      _allPosts
+          .map(
+            (item) =>
+                item.id == post.id ? item.copyWith(isPinned: shouldPin) : item,
+          )
+          .toList(growable: false),
+    );
+    notifyListeners();
+
+    try {
+      await _feedRepository.setPostPinned(
+        postId: post.id,
+        isPinned: shouldPin,
+      );
+    } catch (_) {
+      _allPosts = previous;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  static List<Post> _sortPosts(List<Post> source) {
+    final copy = List<Post>.from(source);
+    copy.sort((a, b) {
+      if (a.isPinned != b.isPinned) {
+        return a.isPinned ? -1 : 1;
+      }
+      return b.createdAt.compareTo(a.createdAt);
+    });
+    return copy;
   }
 
   /// Updates the comment count on [postId] locally after a comment is added.
