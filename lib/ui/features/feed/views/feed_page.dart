@@ -492,7 +492,6 @@ class _FeedPageState extends State<FeedPage> {
                           context,
                           theme,
                           posts,
-                          avatarLabel,
                         ),
                       ),
                     ),
@@ -503,45 +502,6 @@ class _FeedPageState extends State<FeedPage> {
           ),
         );
       },
-    );
-  }
-
-  Widget _buildQuickComposeStrip(
-    BuildContext context,
-    ThemeData theme,
-    String avatarLabel,
-  ) {
-    return InkWell(
-      onTap: widget.onCreateTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            children: [
-              UserAvatar(
-                name: avatarLabel,
-                radius: 18,
-                decorative: true,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Share something on OpenCampus...',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              Icon(
-                Icons.add_photo_alternate_outlined,
-                size: 19,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -580,7 +540,6 @@ class _FeedPageState extends State<FeedPage> {
     BuildContext context,
     ThemeData theme,
     List<Post> posts,
-    String avatarLabel,
   ) {
     if (widget.viewModel.isLoading && widget.viewModel.allPosts.isEmpty) {
       return const Center(
@@ -670,21 +629,13 @@ class _FeedPageState extends State<FeedPage> {
       );
     }
 
-    final showComposerStrip = widget.onCreateTap != null;
-    final headerSlots = showComposerStrip ? 1 : 0;
-    final totalItems = headerSlots + posts.length + 1;
-
     return ListView.separated(
       padding: EdgeInsets.zero,
-      itemCount: totalItems,
+      itemCount: posts.length + 1,
       separatorBuilder: (_, __) => const Divider(height: 1),
       itemBuilder: (context, index) {
-        if (showComposerStrip && index == 0) {
-          return _buildQuickComposeStrip(context, theme, avatarLabel);
-        }
-        final postIndex = index - headerSlots;
-        if (postIndex < posts.length) {
-          return _buildTimelinePost(posts[postIndex]);
+        if (index < posts.length) {
+          return _buildTimelinePost(posts[index]);
         }
         return _buildFeedFooter(theme);
       },

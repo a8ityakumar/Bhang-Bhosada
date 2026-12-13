@@ -118,6 +118,7 @@ void main() {
             feedRepository: _FakeFeedRepository(posts),
             authRepository: _FakeAuthRepository(),
             onEnsureSignedIn: () async => true,
+            onCreateTap: () {},
           ),
         ),
       );
@@ -130,6 +131,7 @@ void main() {
       expect(find.text('Images'), findsOneWidget);
       expect(find.text('Documents'), findsOneWidget);
       expect(find.text('Videos'), findsOneWidget);
+      expect(find.text('Share something on OpenCampus...'), findsNothing);
       expect(find.text('@a8ityakumar'), findsNWidgets(2));
       expect(find.text('1.3M'), findsOneWidget);
 
