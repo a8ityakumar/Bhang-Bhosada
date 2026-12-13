@@ -73,6 +73,22 @@ class CampusProfileHeroCard extends StatelessWidget {
     }
   }
 
+  static String _formatStatCount(int count) {
+    if (count >= 1000000) {
+      final formatted = (count / 1000000).toStringAsFixed(1);
+      return formatted.endsWith('.0')
+          ? '${formatted.substring(0, formatted.length - 2)}M'
+          : '${formatted}M';
+    }
+    if (count >= 1000) {
+      final formatted = (count / 1000).toStringAsFixed(1);
+      return formatted.endsWith('.0')
+          ? '${formatted.substring(0, formatted.length - 2)}K'
+          : '${formatted}K';
+    }
+    return '$count';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -225,7 +241,7 @@ class CampusProfileHeroCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _GlassStatTile(
-                  value: '$postCount',
+                  value: _formatStatCount(postCount),
                   label: postCount == 1 ? 'Upload' : 'Uploads',
                   background: subtlePillBg,
                   borderColor: subtlePillBorder,
@@ -234,7 +250,7 @@ class CampusProfileHeroCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _GlassStatTile(
-                  value: '$followerCount',
+                  value: _formatStatCount(followerCount),
                   label: followerCount == 1 ? 'Follower' : 'Followers',
                   background: subtlePillBg,
                   borderColor: subtlePillBorder,
@@ -244,7 +260,7 @@ class CampusProfileHeroCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _GlassStatTile(
-                  value: '$followingCount',
+                  value: _formatStatCount(followingCount),
                   label: 'Following',
                   background: subtlePillBg,
                   borderColor: subtlePillBorder,

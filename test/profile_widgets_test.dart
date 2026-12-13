@@ -146,7 +146,7 @@ void main() {
                 child: CampusProfileHeroCard(
                   profile: sampleProfile,
                   postCount: 2,
-                  followerCount: 42,
+                  followerCount: 10900,
                   followingCount: 19,
                   isOwnProfile: false,
                   isFollowing: false,
@@ -160,9 +160,10 @@ void main() {
 
       expect(find.text('Follow'), findsOneWidget);
       expect(find.text('Message'), findsNothing);
+      expect(find.text('10.9K'), findsOneWidget);
       expect(
         find.ancestor(
-          of: find.text('42'),
+          of: find.text('10.9K'),
           matching: find.byType(InkWell),
         ),
         findsNothing,

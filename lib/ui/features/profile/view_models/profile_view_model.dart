@@ -96,8 +96,7 @@ class ProfileViewModel extends ChangeNotifier {
         _profileRepository.getProfile(user.id),
         _feedRepository.getPosts(authorId: user.id),
         _feedRepository.getBookmarkedPosts(),
-        _profileRepository.getFollowerIds(user.id),
-        _profileRepository.getFollowingIds(user.id),
+        _profileRepository.getFollowCounts(user.id),
       ]);
 
       _profile = (results[0] as AppProfile?) ??
@@ -107,8 +106,9 @@ class ProfileViewModel extends ChangeNotifier {
           );
       _myPosts = results[1] as List<Post>;
       _savedPosts = results[2] as List<Post>;
-      _followerCount = (results[3] as Set<String>).length;
-      _followingCount = (results[4] as Set<String>).length;
+      final counts = results[3] as ({int followers, int following});
+      _followerCount = counts.followers;
+      _followingCount = counts.following;
     } catch (_) {
       _errorMessage = 'Could not load profile.';
     } finally {
