@@ -139,9 +139,18 @@ class AccountRepository extends ChangeNotifier {
 
     final current = _accounts[index];
     final next = current.copyWith(
-      displayName: profile.displayName ?? current.displayName,
-      username: profile.username ?? current.username,
-      avatarUrl: profile.avatarUrl ?? current.avatarUrl,
+      displayName: _firstNonEmpty(<String?>[
+        profile.displayName,
+        current.displayName,
+      ]),
+      username: _firstNonEmpty(<String?>[
+        profile.username,
+        current.username,
+      ]),
+      avatarUrl: _firstNonEmpty(<String?>[
+        profile.avatarUrl,
+        current.avatarUrl,
+      ]),
     );
     _upsertAccount(next);
     await _saveToStorage();
@@ -235,9 +244,18 @@ class AccountRepository extends ChangeNotifier {
       final current = _accounts[index];
       _upsertAccount(
         current.copyWith(
-          displayName: profile.displayName ?? current.displayName,
-          username: profile.username ?? current.username,
-          avatarUrl: profile.avatarUrl ?? current.avatarUrl,
+          displayName: _firstNonEmpty(<String?>[
+            profile.displayName,
+            current.displayName,
+          ]),
+          username: _firstNonEmpty(<String?>[
+            profile.username,
+            current.username,
+          ]),
+          avatarUrl: _firstNonEmpty(<String?>[
+            profile.avatarUrl,
+            current.avatarUrl,
+          ]),
         ),
       );
       await _saveToStorage();

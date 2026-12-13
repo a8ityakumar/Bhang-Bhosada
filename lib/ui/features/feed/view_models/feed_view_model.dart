@@ -54,7 +54,7 @@ class FeedViewModel extends ChangeNotifier {
     if (saved == null) return null;
     return AppProfile(
       id: saved.id,
-      displayName: saved.displayName,
+      displayName: saved.displayName ?? saved.primaryLabel,
       username: saved.username,
       avatarUrl: saved.avatarUrl,
     );
