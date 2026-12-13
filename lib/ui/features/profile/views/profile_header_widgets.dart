@@ -77,20 +77,20 @@ class CampusProfileHeroCard extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final subtlePillBg = isDark
-        ? Colors.white.withValues(alpha: 0.08)
-        : Colors.black.withValues(alpha: 0.05);
+        ? Colors.white.withValues(alpha: 0.055)
+        : Colors.black.withValues(alpha: 0.045);
     final subtlePillBorder = isDark
-        ? Colors.white.withValues(alpha: 0.14)
-        : Colors.black.withValues(alpha: 0.10);
+        ? Colors.white.withValues(alpha: 0.11)
+        : Colors.black.withValues(alpha: 0.09);
 
     final showSeparateHandle = profile.username != null &&
         profile.username!.trim().isNotEmpty &&
         profile.displayName.trim().isNotEmpty;
 
     return LiquidGlassSurface(
-      borderRadius: 26,
-      blurSigma: 22,
-      padding: const EdgeInsets.all(20),
+      borderRadius: 28,
+      blurSigma: 24,
+      padding: const EdgeInsets.all(22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -244,77 +244,87 @@ class CampusProfileHeroCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: isOwnProfile || isFollowing
-                    ? OutlinedButton.icon(
-                        onPressed: followBusy ? null : onPrimaryAction,
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          backgroundColor: subtlePillBg,
-                          foregroundColor: theme.colorScheme.onSurface,
-                          side: BorderSide(color: subtlePillBorder),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          textStyle: theme.textTheme.labelLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        icon: Icon(
-                          isOwnProfile
-                              ? Icons.edit_outlined
-                              : Icons.check_rounded,
-                          size: 18,
-                        ),
-                        label: Text(
-                          isOwnProfile ? 'Edit Profile' : 'Following',
-                        ),
-                      )
-                    : FilledButton.icon(
-                        onPressed: followBusy ? null : onPrimaryAction,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          textStyle: theme.textTheme.labelLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        icon: const Icon(Icons.person_add_outlined, size: 18),
-                        label: const Text('Follow'),
+          const SizedBox(height: 16),
+          if (isOwnProfile)
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: onPrimaryAction,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      backgroundColor: subtlePillBg,
+                      foregroundColor: theme.colorScheme.onSurface,
+                      side: BorderSide(color: subtlePillBorder),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
                       ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onSecondaryAction,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    backgroundColor: subtlePillBg,
-                    foregroundColor: theme.colorScheme.onSurface,
-                    side: BorderSide(color: subtlePillBorder),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      textStyle: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                    textStyle: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: const Text('Edit Profile'),
                   ),
-                  icon: Icon(
-                    isOwnProfile
-                        ? Icons.ios_share_rounded
-                        : Icons.chat_bubble_outline_rounded,
-                    size: 18,
-                  ),
-                  label: Text(isOwnProfile ? 'Share' : 'Message'),
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: onSecondaryAction,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      backgroundColor: subtlePillBg,
+                      foregroundColor: theme.colorScheme.onSurface,
+                      side: BorderSide(color: subtlePillBorder),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      textStyle: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    icon: const Icon(Icons.ios_share_rounded, size: 18),
+                    label: const Text('Share'),
+                  ),
+                ),
+              ],
+            )
+          else
+            SizedBox(
+              width: double.infinity,
+              child: isFollowing
+                  ? OutlinedButton.icon(
+                      onPressed: followBusy ? null : onPrimaryAction,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        backgroundColor: subtlePillBg,
+                        foregroundColor: theme.colorScheme.onSurface,
+                        side: BorderSide(color: subtlePillBorder),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        textStyle: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      icon: const Icon(Icons.check_rounded, size: 18),
+                      label: const Text('Following'),
+                    )
+                  : FilledButton.icon(
+                      onPressed: followBusy ? null : onPrimaryAction,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        textStyle: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      icon: const Icon(Icons.person_add_outlined, size: 18),
+                      label: const Text('Follow'),
+                    ),
+            ),
         ],
       ),
     );

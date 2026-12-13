@@ -135,10 +135,10 @@ class PostCard extends StatelessWidget {
     );
 
     return LiquidGlassSurface(
-      borderRadius: 22,
-      blurSigma: 16,
+      borderRadius: 24,
+      blurSigma: 20,
       onTap: onOpenComments,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -158,14 +158,14 @@ class PostCard extends StatelessWidget {
           else
             authorHeader,
           if (post.caption.trim().isNotEmpty) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 13),
             Text(
               post.caption.trim(),
-              style: theme.textTheme.bodyLarge?.copyWith(height: 1.44),
+              style: theme.textTheme.bodyLarge?.copyWith(height: 1.46),
             ),
           ],
           if (post.hasAttachment) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 13),
             if (post.mediaKind == MediaKind.image)
               Semantics(
                 button: true,
@@ -176,23 +176,33 @@ class PostCard extends StatelessWidget {
                   color: Colors.transparent,
                   child: InkWell(
                     onTap: onOpenAttachment,
-                    borderRadius: BorderRadius.circular(16),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minHeight: 48,
-                          maxHeight: 360,
+                    borderRadius: BorderRadius.circular(18),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: theme.colorScheme.outlineVariant
+                              .withValues(alpha: 0.7),
+                          width: 0.8,
                         ),
-                        child: Image.network(
-                          post.mediaUrl!,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => FileAttachmentCard(
-                            fileName: post.fileName ?? 'Image',
-                            mediaKind: MediaKind.image,
-                            fileSizeLabel: post.formattedFileSize,
-                            onTap: onOpenAttachment,
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(17.5),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: 48,
+                            maxHeight: 360,
+                          ),
+                          child: Image.network(
+                            post.mediaUrl!,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => FileAttachmentCard(
+                              fileName: post.fileName ?? 'Image',
+                              mediaKind: MediaKind.image,
+                              fileSizeLabel: post.formattedFileSize,
+                              onTap: onOpenAttachment,
+                            ),
                           ),
                         ),
                       ),
@@ -209,7 +219,12 @@ class PostCard extends StatelessWidget {
                 onTap: onOpenAttachment,
               ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
+          Divider(
+            height: 1,
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
+          ),
+          const SizedBox(height: 4),
           Row(
             children: [
               _ActionButton(

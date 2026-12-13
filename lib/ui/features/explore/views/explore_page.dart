@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../../data/repositories/auth_repository.dart';
-import '../../../../data/repositories/chat_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/media_kind.dart';
@@ -23,7 +22,6 @@ class ExplorePage extends StatefulWidget {
     required this.authRepository,
     required this.onEnsureSignedIn,
     this.profileRepository,
-    this.chatRepository,
   });
 
   /// Shared feed view model powering search and filter state.
@@ -40,9 +38,6 @@ class ExplorePage extends StatefulWidget {
 
   /// Optional repository forwarded to author profiles for follow actions.
   final ProfileRepository? profileRepository;
-
-  /// Optional repository forwarded to author profiles for direct messages.
-  final ChatRepository? chatRepository;
 
   @override
   State<ExplorePage> createState() => _ExplorePageState();
@@ -130,7 +125,6 @@ class _ExplorePageState extends State<ExplorePage> {
           authRepository: widget.authRepository,
           feedViewModel: widget.viewModel,
           profileRepository: widget.profileRepository,
-          chatRepository: widget.chatRepository,
           onEnsureSignedIn: widget.onEnsureSignedIn,
         ),
       ),

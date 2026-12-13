@@ -1,21 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../../../../data/repositories/auth_repository.dart';
-import '../../../../data/repositories/chat_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/liquid_glass.dart';
-import '../../chats/views/chat_thread_page.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/post_card.dart';
 import '../../feed/views/post_detail_sheet.dart';
 import 'profile_header_widgets.dart';
 
-/// Minimal Liquid Glass member profile with Follow / Unfollow, Message,
-/// follower stats, and clean segmented Posts / Files & Media views.
+/// Minimal Liquid Glass member profile with Follow / Unfollow and segmented uploads.
 class AuthorProfilePage extends StatefulWidget {
   /// Creates an [AuthorProfilePage].
   const AuthorProfilePage({
@@ -26,7 +23,6 @@ class AuthorProfilePage extends StatefulWidget {
     required this.feedViewModel,
     required this.onEnsureSignedIn,
     this.profileRepository,
-    this.chatRepository,
   });
 
   /// Profile of the member being viewed.
@@ -41,14 +37,11 @@ class AuthorProfilePage extends StatefulWidget {
   /// Shared feed view model supplying live post state and follow graph.
   final FeedViewModel feedViewModel;
 
-  /// Prompts sign-in when needed for likes, bookmarks, follow, or chats.
+  /// Prompts sign-in when needed for likes, bookmarks, or following.
   final Future<bool> Function() onEnsureSignedIn;
 
   /// Optional repository for live follower/following counts & member lookup.
   final ProfileRepository? profileRepository;
-
-  /// Optional repository for opening 1-on-1 direct message threads.
-  final ChatRepository? chatRepository;
 
   @override
   State<AuthorProfilePage> createState() => _AuthorProfilePageState();
@@ -115,29 +108,6 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
     }
   }
 
-  Future<void> _openMessageThread(AppProfile profile) async {
-    if (!await widget.onEnsureSignedIn() || !mounted) return;
-    final chatRepo = widget.chatRepository;
-    if (chatRepo == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Open the Chats tab to start messaging.')),
-      );
-      return;
-    }
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ChatThreadPage(
-          peer: profile,
-          chatRepository: chatRepo,
-          authRepository: widget.authRepository,
-          profileRepository: widget.profileRepository,
-          feedRepository: widget.feedRepository,
-          feedViewModel: widget.feedViewModel,
-        ),
-      ),
-    );
-  }
-
   void _openFollowList({required bool followers}) {
     if (widget.feedViewModel.currentUserId != widget.author.id) return;
     final repo = widget.profileRepository;
@@ -157,7 +127,6 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
               authRepository: widget.authRepository,
               feedViewModel: widget.feedViewModel,
               profileRepository: widget.profileRepository,
-              chatRepository: widget.chatRepository,
               onEnsureSignedIn: widget.onEnsureSignedIn,
             ),
           ),
@@ -253,9 +222,6 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                               : null,
                           onPrimaryAction:
                               isOwnProfile ? null : _handleToggleFollow,
-                          onSecondaryAction: isOwnProfile
-                              ? null
-                              : () => _openMessageThread(profile),
                         ),
                         const SizedBox(height: 14),
                         ProfileSegmentBar(

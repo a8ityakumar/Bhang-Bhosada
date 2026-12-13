@@ -5,7 +5,7 @@ import 'package:open_campus/ui/core/widgets/floating_pill_dock.dart';
 
 void main() {
   testWidgets(
-      'FloatingPillDock switches between pill tabs and trailing Search circle at 360px width, and passes a11y checks',
+      'FloatingPillDock switches between Home, Space, and trailing Search circle at 360px width, and passes a11y checks',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(360, 760);
     tester.view.devicePixelRatio = 1.0;
@@ -22,12 +22,6 @@ void main() {
           selectedIcon: Icons.home_rounded,
         ),
         DockDestination(
-          label: 'Chats',
-          icon: Icons.chat_bubble_outline_rounded,
-          selectedIcon: Icons.chat_bubble_rounded,
-          badgeCount: 3,
-        ),
-        DockDestination(
           label: 'Space',
           icon: Icons.person_outline_rounded,
           selectedIcon: Icons.person_rounded,
@@ -36,7 +30,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.dark(),
           home: StatefulBuilder(
             builder: (context, setState) {
               return Scaffold(
@@ -58,23 +52,21 @@ void main() {
       );
 
       expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Chats'), findsNothing);
       expect(find.text('Space'), findsNothing);
-      expect(find.text('3'), findsOneWidget);
 
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(textContrastGuideline));
 
-      await tester.tap(find.byIcon(Icons.chat_bubble_outline_rounded));
+      await tester.tap(find.byIcon(Icons.person_outline_rounded));
       await tester.pumpAndSettle();
       expect(selected, 1);
-      expect(find.text('Chats'), findsOneWidget);
+      expect(find.text('Space'), findsOneWidget);
 
       await tester.tap(find.byIcon(Icons.search_rounded));
       await tester.pumpAndSettle();
-      expect(selected, 3);
+      expect(selected, 2);
 
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(textContrastGuideline));

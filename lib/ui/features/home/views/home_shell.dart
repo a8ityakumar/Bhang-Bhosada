@@ -1,20 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../../../data/repositories/auth_repository.dart';
-import '../../../../data/repositories/chat_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../core/widgets/floating_pill_dock.dart';
 import '../../../core/widgets/liquid_glass.dart';
 import '../../auth/views/auth_sheet.dart';
-import '../../chats/view_models/chats_view_model.dart';
-import '../../chats/views/chats_page.dart';
 import '../../explore/views/explore_page.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/feed_page.dart';
 import '../../profile/views/profile_page.dart';
 
-/// Root shell with ambient liquid-glass canvas, swipeable pages, and floating pill dock.
+/// Root shell with pitch-black OLED liquid-glass canvas, swipeable pages, and floating pill dock.
 class HomeShell extends StatefulWidget {
   /// Creates a [HomeShell].
   const HomeShell({
@@ -22,7 +19,6 @@ class HomeShell extends StatefulWidget {
     required this.authRepository,
     required this.profileRepository,
     required this.feedRepository,
-    required this.chatRepository,
   });
 
   /// Repository managing auth sessions.
@@ -34,18 +30,33 @@ class HomeShell extends StatefulWidget {
   /// Repository managing posts, uploads, likes, bookmarks, and comments.
   final FeedRepository feedRepository;
 
-  /// Repository managing direct message conversations.
-  final ChatRepository chatRepository;
-
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
 
 class _HomeShellState extends State<HomeShell> {
   late final FeedViewModel _feedViewModel;
-  late final ChatsViewModel _chatsViewModel;
   late final PageController _pageController;
   int _selectedIndex = 0;
+
+  static const List<DockDestination> _destinations = <DockDestination>[
+    DockDestination(
+      label: 'Home',
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home_rounded,
+    ),
+    DockDestination(
+      label: 'Space',
+      icon: Icons.person_outline_rounded,
+      selectedIcon: Icons.person_rounded,
+    ),
+  ];
+
+  static const DockDestination _searchDestination = DockDestination(
+    label: 'Search',
+    icon: Icons.search_rounded,
+    selectedIcon: Icons.search_rounded,
+  );
 
   @override
   void initState() {
@@ -56,18 +67,12 @@ class _HomeShellState extends State<HomeShell> {
       authRepository: widget.authRepository,
       profileRepository: widget.profileRepository,
     )..initialize();
-    _chatsViewModel = ChatsViewModel(
-      chatRepository: widget.chatRepository,
-      profileRepository: widget.profileRepository,
-      authRepository: widget.authRepository,
-    )..initialize();
   }
 
   @override
   void dispose() {
     _pageController.dispose();
     _feedViewModel.dispose();
-    _chatsViewModel.dispose();
     super.dispose();
   }
 
@@ -97,16 +102,6 @@ class _HomeShellState extends State<HomeShell> {
         feedRepository: widget.feedRepository,
         authRepository: widget.authRepository,
         profileRepository: widget.profileRepository,
-        chatRepository: widget.chatRepository,
-        onEnsureSignedIn: _ensureSignedIn,
-      ),
-      ChatsPage(
-        viewModel: _chatsViewModel,
-        chatRepository: widget.chatRepository,
-        authRepository: widget.authRepository,
-        profileRepository: widget.profileRepository,
-        feedRepository: widget.feedRepository,
-        feedViewModel: _feedViewModel,
         onEnsureSignedIn: _ensureSignedIn,
       ),
       ProfilePage(
@@ -114,14 +109,12 @@ class _HomeShellState extends State<HomeShell> {
         profileRepository: widget.profileRepository,
         feedRepository: widget.feedRepository,
         feedViewModel: _feedViewModel,
-        chatRepository: widget.chatRepository,
       ),
       ExplorePage(
         viewModel: _feedViewModel,
         feedRepository: widget.feedRepository,
         authRepository: widget.authRepository,
         profileRepository: widget.profileRepository,
-        chatRepository: widget.chatRepository,
         onEnsureSignedIn: _ensureSignedIn,
       ),
     ];
@@ -144,38 +137,11 @@ class _HomeShellState extends State<HomeShell> {
               left: 0,
               right: 0,
               bottom: 0,
-              child: ListenableBuilder(
-                listenable: _chatsViewModel,
-                builder: (context, _) {
-                  final destinations = <DockDestination>[
-                    const DockDestination(
-                      label: 'Home',
-                      icon: Icons.home_outlined,
-                      selectedIcon: Icons.home_rounded,
-                    ),
-                    DockDestination(
-                      label: 'Chats',
-                      icon: Icons.chat_bubble_outline_rounded,
-                      selectedIcon: Icons.chat_bubble_rounded,
-                      badgeCount: _chatsViewModel.totalUnreadCount,
-                    ),
-                    const DockDestination(
-                      label: 'Space',
-                      icon: Icons.person_outline_rounded,
-                      selectedIcon: Icons.person_rounded,
-                    ),
-                  ];
-                  return FloatingPillDock(
-                    destinations: destinations,
-                    trailingDestination: const DockDestination(
-                      label: 'Search',
-                      icon: Icons.search_rounded,
-                      selectedIcon: Icons.search_rounded,
-                    ),
-                    selectedIndex: _selectedIndex,
-                    onSelect: _selectTab,
-                  );
-                },
+              child: FloatingPillDock(
+                destinations: _destinations,
+                trailingDestination: _searchDestination,
+                selectedIndex: _selectedIndex,
+                onSelect: _selectTab,
               ),
             ),
           ],

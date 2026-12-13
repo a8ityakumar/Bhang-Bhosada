@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../data/repositories/auth_repository.dart';
+import '../../../core/widgets/liquid_glass.dart';
 import '../view_models/auth_view_model.dart';
 
 /// Premium first-launch welcome and authentication screen for new visitors.
@@ -76,67 +77,48 @@ class _WelcomeAuthPageState extends State<WelcomeAuthPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final accent = theme.colorScheme.secondary;
 
     return Scaffold(
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(0, -0.85),
-                    radius: 1.15,
-                    colors: [
-                      accent.withValues(alpha: isDark ? 0.14 : 0.05),
-                      theme.scaffoldBackgroundColor,
-                    ],
-                  ),
-                ),
+      body: LiquidBackground(
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 24,
               ),
-            ),
-          ),
-          SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 24,
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440),
-                  child: ListenableBuilder(
-                    listenable: _viewModel,
-                    builder: (context, _) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _buildHeroHeader(theme, isDark),
-                          const SizedBox(height: 22),
-                          _buildAuthCard(theme),
-                          const SizedBox(height: 14),
-                          Center(
-                            child: TextButton.icon(
-                              onPressed: _viewModel.isSubmitting
-                                  ? null
-                                  : widget.onContinueAsGuest,
-                              icon: const Icon(
-                                Icons.arrow_forward_rounded,
-                                size: 18,
-                              ),
-                              label: const Text('Browse public feed first'),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: ListenableBuilder(
+                  listenable: _viewModel,
+                  builder: (context, _) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildHeroHeader(theme, isDark),
+                        const SizedBox(height: 22),
+                        _buildAuthCard(theme),
+                        const SizedBox(height: 14),
+                        Center(
+                          child: TextButton.icon(
+                            onPressed: _viewModel.isSubmitting
+                                ? null
+                                : widget.onContinueAsGuest,
+                            icon: const Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 18,
                             ),
+                            label: const Text('Browse public feed first'),
                           ),
-                        ],
-                      );
-                    },
-                  ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -217,10 +199,11 @@ class _WelcomeAuthPageState extends State<WelcomeAuthPage> {
   Widget _buildAuthCard(ThemeData theme) {
     final isSignUp = _viewModel.isSignUpMode;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(22),
-        child: AutofillGroup(
+    return LiquidGlassSurface(
+      borderRadius: 28,
+      blurSigma: 24,
+      padding: const EdgeInsets.all(24),
+      child: AutofillGroup(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -409,8 +392,7 @@ class _WelcomeAuthPageState extends State<WelcomeAuthPage> {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 }
 
@@ -466,15 +448,18 @@ class _ModeTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final activeBg =
+        isDark ? const Color(0xFF1A1A22) : theme.colorScheme.surface;
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? theme.colorScheme.surface : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
+        color: selected ? activeBg : Colors.transparent,
+        borderRadius: BorderRadius.circular(11),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(11),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: Center(

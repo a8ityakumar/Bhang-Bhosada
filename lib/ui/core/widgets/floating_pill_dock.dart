@@ -10,7 +10,6 @@ class DockDestination {
     required this.label,
     required this.icon,
     required this.selectedIcon,
-    this.badgeCount = 0,
   });
 
   /// Short accessible tab label.
@@ -21,9 +20,6 @@ class DockDestination {
 
   /// Icon shown when selected.
   final IconData selectedIcon;
-
-  /// Optional unread counter badge shown on the tab icon.
-  final int badgeCount;
 }
 
 /// Floating liquid-glass pill dock with primary tabs on the left and a detached
@@ -54,23 +50,23 @@ class FloatingPillDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final shadowColor = Colors.black.withValues(alpha: isDark ? 0.45 : 0.12);
+    final shadowColor = Colors.black.withValues(alpha: isDark ? 0.65 : 0.12);
     final trailingIndex = destinations.length;
 
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
+            constraints: const BoxConstraints(maxWidth: 460),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Flexible(
                   child: LiquidGlassSurface(
                     borderRadius: 34,
-                    blurSigma: 24,
+                    blurSigma: 26,
                     padding: const EdgeInsets.all(5),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -118,18 +114,12 @@ class _DockTabItem extends StatelessWidget {
     final activeBg = theme.colorScheme.primary;
     final activeFg = theme.colorScheme.onPrimary;
     final inactiveFg = theme.colorScheme.onSurfaceVariant;
-    final badgeText = destination.badgeCount > 99
-        ? '99+'
-        : '${destination.badgeCount}';
-    final semanticLabel = destination.badgeCount > 0
-        ? '${destination.label} (${destination.badgeCount} unread)'
-        : destination.label;
 
     return Semantics(
       button: true,
       selected: selected,
       excludeSemantics: true,
-      label: semanticLabel,
+      label: destination.label,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -138,9 +128,9 @@ class _DockTabItem extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 280),
             curve: Curves.easeOutCubic,
-            constraints: const BoxConstraints(minWidth: 52, minHeight: 48),
+            constraints: const BoxConstraints(minWidth: 54, minHeight: 48),
             padding: EdgeInsets.symmetric(
-              horizontal: selected ? 16 : 14,
+              horizontal: selected ? 18 : 15,
               vertical: 10,
             ),
             decoration: BoxDecoration(
@@ -150,54 +140,22 @@ class _DockTabItem extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    AnimatedScale(
-                      scale: selected ? 1.08 : 1.0,
-                      duration: const Duration(milliseconds: 240),
-                      curve: Curves.easeOutBack,
-                      child: Icon(
-                        selected ? destination.selectedIcon : destination.icon,
-                        size: 21,
-                        color: selected ? activeFg : inactiveFg,
-                      ),
-                    ),
-                    if (destination.badgeCount > 0)
-                      Positioned(
-                        top: -5,
-                        right: -7,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? activeFg
-                                : theme.colorScheme.error,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            badgeText,
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w800,
-                              color: selected
-                                  ? activeBg
-                                  : theme.colorScheme.onError,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+                AnimatedScale(
+                  scale: selected ? 1.08 : 1.0,
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutBack,
+                  child: Icon(
+                    selected ? destination.selectedIcon : destination.icon,
+                    size: 21,
+                    color: selected ? activeFg : inactiveFg,
+                  ),
                 ),
                 AnimatedSize(
                   duration: const Duration(milliseconds: 260),
                   curve: Curves.easeOutCubic,
                   child: selected
                       ? Padding(
-                          padding: const EdgeInsets.only(left: 7),
+                          padding: const EdgeInsets.only(left: 8),
                           child: Text(
                             destination.label,
                             style: theme.textTheme.labelLarge?.copyWith(
@@ -264,7 +222,7 @@ class _TrailingDestinationCircle extends StatelessWidget {
                     boxShadow: [
                       BoxShadow(
                         color: shadowColor,
-                        blurRadius: 18,
+                        blurRadius: 20,
                         offset: const Offset(0, 8),
                       ),
                     ],
@@ -286,7 +244,7 @@ class _TrailingDestinationCircle extends StatelessWidget {
             )
           : LiquidGlassSurface(
               borderRadius: 28,
-              blurSigma: 24,
+              blurSigma: 26,
               onTap: onTap,
               padding: EdgeInsets.zero,
               child: SizedBox(

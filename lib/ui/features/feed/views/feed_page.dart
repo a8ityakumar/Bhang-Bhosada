@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../../data/repositories/auth_repository.dart';
-import '../../../../data/repositories/chat_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/post.dart';
@@ -24,7 +23,6 @@ class FeedPage extends StatelessWidget {
     required this.authRepository,
     required this.onEnsureSignedIn,
     this.profileRepository,
-    this.chatRepository,
   });
 
   /// Shared view model holding feed state.
@@ -41,9 +39,6 @@ class FeedPage extends StatelessWidget {
 
   /// Optional repository forwarded to author profile screens for follow actions.
   final ProfileRepository? profileRepository;
-
-  /// Optional repository forwarded to author profile screens for direct chats.
-  final ChatRepository? chatRepository;
 
   Future<void> _openQuickComposer(
     BuildContext context, {
@@ -114,7 +109,6 @@ class FeedPage extends StatelessWidget {
           authRepository: authRepository,
           feedViewModel: viewModel,
           profileRepository: profileRepository,
-          chatRepository: chatRepository,
           onEnsureSignedIn: onEnsureSignedIn,
         ),
       ),
@@ -142,25 +136,43 @@ class FeedPage extends StatelessWidget {
                     'OpenCampus',
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
+                      letterSpacing: -0.6,
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 9),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 9,
-                      vertical: 3,
+                      vertical: 4,
                     ),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      'Live',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onSurfaceVariant,
+                      border: Border.all(
+                        color: theme.colorScheme.outlineVariant,
+                        width: 0.8,
                       ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF22C55E),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          'Live',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -182,7 +194,22 @@ class FeedPage extends StatelessWidget {
                     pickAnyFile: choice == 'file',
                   );
                 },
-                icon: const Icon(Icons.add_circle_outline_rounded, size: 25),
+                icon: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: theme.colorScheme.outlineVariant,
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.add_rounded,
+                    size: 21,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
                 itemBuilder: (menuContext) => const <PopupMenuEntry<String>>[
                   PopupMenuItem<String>(
                     value: 'note',

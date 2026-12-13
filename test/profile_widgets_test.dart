@@ -130,12 +130,11 @@ void main() {
   });
 
   testWidgets(
-      'CampusProfileHeroCard renders Follow and Message actions in light theme with a11y',
+      'CampusProfileHeroCard renders Follow action without Message in light theme with a11y',
       (WidgetTester tester) async {
     final handle = tester.ensureSemantics();
     try {
       var followed = false;
-      var messaged = false;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -152,7 +151,6 @@ void main() {
                   isOwnProfile: false,
                   isFollowing: false,
                   onPrimaryAction: () => followed = true,
-                  onSecondaryAction: () => messaged = true,
                 ),
               ),
             ),
@@ -161,7 +159,7 @@ void main() {
       );
 
       expect(find.text('Follow'), findsOneWidget);
-      expect(find.text('Message'), findsOneWidget);
+      expect(find.text('Message'), findsNothing);
       expect(
         find.ancestor(
           of: find.text('42'),
@@ -176,10 +174,6 @@ void main() {
       await tester.tap(find.text('Follow'));
       await tester.pump();
       expect(followed, isTrue);
-
-      await tester.tap(find.text('Message'));
-      await tester.pump();
-      expect(messaged, isTrue);
     } finally {
       handle.dispose();
     }

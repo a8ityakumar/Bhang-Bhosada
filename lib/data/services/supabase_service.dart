@@ -409,65 +409,6 @@ class SupabaseService {
         .eq('following_id', followingId);
   }
 
-  /// Fetches all direct messages where [myId] is either sender or recipient.
-  Future<List<Map<String, dynamic>>> fetchMyMessages(
-    String myId, {
-    int limit = 300,
-  }) {
-    return _client
-        .from('direct_messages')
-        .select('id, sender_id, recipient_id, body, read_at, created_at')
-        .or('sender_id.eq.$myId,recipient_id.eq.$myId')
-        .order('created_at', ascending: false)
-        .limit(limit);
-  }
-
-  /// Fetches 1-on-1 messages between [myId] and [otherId] ordered oldest-first.
-  Future<List<Map<String, dynamic>>> fetchMessagesBetween({
-    required String myId,
-    required String otherId,
-    int limit = 200,
-  }) {
-    return _client
-        .from('direct_messages')
-        .select('id, sender_id, recipient_id, body, read_at, created_at')
-        .or(
-          'and(sender_id.eq.$myId,recipient_id.eq.$otherId),and(sender_id.eq.$otherId,recipient_id.eq.$myId)',
-        )
-        .order('created_at', ascending: true)
-        .limit(limit);
-  }
-
-  /// Sends a direct message from [senderId] to [recipientId].
-  Future<Map<String, dynamic>> sendDirectMessage({
-    required String senderId,
-    required String recipientId,
-    required String body,
-  }) {
-    return _client
-        .from('direct_messages')
-        .insert({
-          'sender_id': senderId,
-          'recipient_id': recipientId,
-          'body': body.trim(),
-        })
-        .select('id, sender_id, recipient_id, body, read_at, created_at')
-        .single();
-  }
-
-  /// Marks all unread messages from [senderId] to [myId] as read.
-  Future<void> markConversationRead({
-    required String myId,
-    required String senderId,
-  }) {
-    return _client
-        .from('direct_messages')
-        .update({'read_at': DateTime.now().toUtc().toIso8601String()})
-        .eq('recipient_id', myId)
-        .eq('sender_id', senderId)
-        .isFilter('read_at', null);
-  }
-
   /// Subscribes to real-time INSERT/DELETE changes on `public.posts`.
   RealtimeChannel subscribeToPostChanges(void Function() onChanged) {
     return _client
@@ -489,22 +430,6 @@ class SupabaseService {
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'follows',
-          callback: (_) => onChanged(),
-        )
-        .subscribe();
-  }
-
-  /// Subscribes to real-time changes on `public.direct_messages`.
-  RealtimeChannel subscribeToDirectMessages(
-    String channelKey,
-    void Function() onChanged,
-  ) {
-    return _client
-        .channel('public:direct_messages:$channelKey')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'direct_messages',
           callback: (_) => onChanged(),
         )
         .subscribe();

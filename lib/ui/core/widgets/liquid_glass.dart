@@ -2,21 +2,19 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
-/// Ambient softly-lit backdrop that gives foreground [LiquidGlassSurface] layers
-/// subtle depth and color refraction.
+/// Pure OLED-black canvas in dark mode and airy alabaster backdrop in light mode,
+/// tuned for high-contrast smoked/frosted [LiquidGlassSurface] elevation.
 class LiquidBackground extends StatelessWidget {
   /// Creates a [LiquidBackground].
   const LiquidBackground({super.key, required this.child});
 
-  /// Foreground content rendered over the ambient canvas.
+  /// Foreground content rendered over the backdrop.
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final accent = theme.colorScheme.secondary;
-    final warmTint = isDark ? const Color(0xFF7C3AED) : const Color(0xFF38BDF8);
 
     return Stack(
       children: [
@@ -24,32 +22,24 @@ class LiquidBackground extends StatelessWidget {
           child: ColoredBox(color: theme.scaffoldBackgroundColor),
         ),
         Positioned(
-          top: -120,
-          left: -80,
+          top: -150,
+          left: -40,
+          right: -40,
           child: IgnorePointer(
-            child: _AmbientOrb(
-              size: 340,
-              color: accent.withValues(alpha: isDark ? 0.14 : 0.08),
-            ),
-          ),
-        ),
-        Positioned(
-          top: 180,
-          right: -110,
-          child: IgnorePointer(
-            child: _AmbientOrb(
-              size: 300,
-              color: warmTint.withValues(alpha: isDark ? 0.12 : 0.07),
-            ),
-          ),
-        ),
-        Positioned(
-          bottom: -100,
-          left: 40,
-          child: IgnorePointer(
-            child: _AmbientOrb(
-              size: 280,
-              color: accent.withValues(alpha: isDark ? 0.10 : 0.05),
+            child: Container(
+              height: 360,
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(0, -0.35),
+                  radius: 1.0,
+                  colors: <Color>[
+                    isDark
+                        ? Colors.white.withValues(alpha: 0.032)
+                        : Colors.white.withValues(alpha: 0.85),
+                    theme.scaffoldBackgroundColor.withValues(alpha: 0),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -59,36 +49,15 @@ class LiquidBackground extends StatelessWidget {
   }
 }
 
-class _AmbientOrb extends StatelessWidget {
-  const _AmbientOrb({required this.size, required this.color});
-
-  final double size;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          colors: <Color>[color, color.withValues(alpha: 0)],
-        ),
-      ),
-    );
-  }
-}
-
-/// Frosted liquid-glass container with backdrop blur, specular top-left rim,
-/// and subtle depth shadow.
+/// Smoked obsidian / frosted crystal container with backdrop blur, specular
+/// hairline rim, and crisp shadow separation.
 class LiquidGlassSurface extends StatelessWidget {
   /// Creates a [LiquidGlassSurface].
   const LiquidGlassSurface({
     super.key,
     required this.child,
-    this.borderRadius = 22,
-    this.blurSigma = 18,
+    this.borderRadius = 24,
+    this.blurSigma = 20,
     this.padding,
     this.onTap,
     this.tintColor,
@@ -122,14 +91,21 @@ class LiquidGlassSurface extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final radius = BorderRadius.circular(borderRadius);
 
-    final baseSurface = tintColor ?? theme.colorScheme.surface;
-    final topAlpha = isDark ? 0.78 : 0.88;
-    final bottomAlpha = isDark ? 0.66 : 0.78;
+    final topColor = tintColor != null
+        ? tintColor!.withValues(alpha: isDark ? 0.88 : 0.90)
+        : (isDark
+            ? const Color(0xFF131317).withValues(alpha: 0.90)
+            : Colors.white.withValues(alpha: 0.92));
+    final bottomColor = tintColor != null
+        ? tintColor!.withValues(alpha: isDark ? 0.94 : 0.82)
+        : (isDark
+            ? const Color(0xFF09090C).withValues(alpha: 0.96)
+            : const Color(0xFFF8F9FC).withValues(alpha: 0.84));
     final rimColor = borderColor ??
         (isDark
-            ? Colors.white.withValues(alpha: 0.14)
-            : Colors.white.withValues(alpha: 0.90));
-    final shadowColor = Colors.black.withValues(alpha: isDark ? 0.36 : 0.06);
+            ? Colors.white.withValues(alpha: 0.11)
+            : Colors.white.withValues(alpha: 0.96));
+    final shadowColor = Colors.black.withValues(alpha: isDark ? 0.65 : 0.06);
 
     final inner =
         padding != null ? Padding(padding: padding!, child: child) : child;
@@ -140,7 +116,7 @@ class LiquidGlassSurface extends StatelessWidget {
         boxShadow: <BoxShadow>[
           BoxShadow(
             color: shadowColor,
-            blurRadius: 24,
+            blurRadius: isDark ? 28 : 22,
             offset: const Offset(0, 10),
           ),
         ],
@@ -155,14 +131,11 @@ class LiquidGlassSurface extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: <Color>[
-                  baseSurface.withValues(alpha: topAlpha),
-                  baseSurface.withValues(alpha: bottomAlpha),
-                ],
+                colors: <Color>[topColor, bottomColor],
               ),
               border: Border.all(
                 color: rimColor,
-                width: 1.1,
+                width: 1.0,
               ),
             ),
             child: Material(
@@ -211,14 +184,16 @@ class LiquidPillChip extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final bg = selected
         ? theme.colorScheme.primary
-        : theme.colorScheme.surface.withValues(alpha: isDark ? 0.72 : 0.84);
+        : (isDark
+            ? const Color(0xFF111115)
+            : Colors.white.withValues(alpha: 0.88));
     final fg = selected
         ? theme.colorScheme.onPrimary
         : theme.colorScheme.onSurface;
     final border = selected
         ? theme.colorScheme.primary
         : (isDark
-            ? Colors.white.withValues(alpha: 0.14)
+            ? Colors.white.withValues(alpha: 0.12)
             : theme.colorScheme.outlineVariant);
 
     return Semantics(
@@ -235,7 +210,7 @@ class LiquidPillChip extends StatelessWidget {
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
             constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
             decoration: BoxDecoration(
               color: bg,
               borderRadius: BorderRadius.circular(999),
@@ -269,7 +244,7 @@ class LiquidPillChip extends StatelessWidget {
   }
 }
 
-/// Frosted glass top app bar used across main screens.
+/// Frosted glass top app bar tuned for pure black OLED dark mode and crisp light mode.
 class LiquidGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// Creates a [LiquidGlassAppBar].
   const LiquidGlassAppBar({
@@ -294,17 +269,18 @@ class LiquidGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
 
     return ClipRect(
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
         child: Container(
           decoration: BoxDecoration(
             color: theme.scaffoldBackgroundColor.withValues(
-              alpha: isDark ? 0.72 : 0.78,
+              alpha: isDark ? 0.84 : 0.82,
             ),
             border: Border(
               bottom: BorderSide(
                 color: isDark
                     ? Colors.white.withValues(alpha: 0.08)
-                    : Colors.black.withValues(alpha: 0.05),
+                    : Colors.black.withValues(alpha: 0.06),
+                width: 0.8,
               ),
             ),
           ),
