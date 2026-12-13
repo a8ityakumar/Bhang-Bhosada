@@ -58,8 +58,8 @@ jobs:
 
       - name: Build release APK
         env:
-          SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://flepgtpnikjqwjswypwn.supabase.co' }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_xcueZWg0gj8am3BEqWoHLQ_DOBievcp' }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://iauztdmldrdayrkpodqw.supabase.co' }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_7SW5ZGYav1uIOGSp1LpQ0Q_2HyJOeEZ' }}
         run: |
           flutter build apk --release \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
@@ -101,8 +101,8 @@ jobs:
 
       - name: Build unsigned iOS release
         env:
-          SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://flepgtpnikjqwjswypwn.supabase.co' }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_xcueZWg0gj8am3BEqWoHLQ_DOBievcp' }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://iauztdmldrdayrkpodqw.supabase.co' }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_7SW5ZGYav1uIOGSp1LpQ0Q_2HyJOeEZ' }}
         run: |
           flutter build ios --release --no-codesign \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \

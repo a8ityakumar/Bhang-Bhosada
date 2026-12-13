@@ -3,13 +3,13 @@ abstract final class SupabaseConfig {
   /// The Supabase project URL.
   static const String url = String.fromEnvironment(
     'SUPABASE_URL',
-    defaultValue: 'https://flepgtpnikjqwjswypwn.supabase.co',
+    defaultValue: 'https://iauztdmldrdayrkpodqw.supabase.co',
   );
 
   /// The Supabase publishable API key for client applications.
   static const String publishableKey = String.fromEnvironment(
     'SUPABASE_PUBLISHABLE_KEY',
-    defaultValue: 'sb_publishable_xcueZWg0gj8am3BEqWoHLQ_DOBievcp',
+    defaultValue: 'sb_publishable_7SW5ZGYav1uIOGSp1LpQ0Q_2HyJOeEZ',
   );
 
   /// The OAuth and magic-link deep-link callback URI for mobile targets.
