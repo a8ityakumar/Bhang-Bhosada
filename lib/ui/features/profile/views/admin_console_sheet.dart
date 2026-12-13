@@ -215,20 +215,20 @@ class _AdminConsoleSheetState extends State<AdminConsoleSheet> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       _StatPill(
                         label: '${_profiles.length} Members',
                         bg: cardBg,
                         border: cardBorder,
                       ),
-                      const SizedBox(width: 8),
                       _StatPill(
                         label: '$adminCount Admins',
                         bg: cardBg,
                         border: cardBorder,
                       ),
-                      const SizedBox(width: 8),
                       _StatPill(
                         label: '$verifiedCount Verified',
                         bg: cardBg,
