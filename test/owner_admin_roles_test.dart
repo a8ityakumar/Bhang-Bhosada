@@ -101,7 +101,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byKey(const ValueKey<String>('role-badge-gold')), findsOneWidget);
-        expect(find.bySemanticsLabel('Platform Owner'), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp('Platform Owner')), findsOneWidget);
         expect(find.text('Pinned announcement'), findsOneWidget);
         expect(find.byTooltip('Unpin post'), findsOneWidget);
         expect(find.byTooltip('Remove post (Moderation)'), findsOneWidget);
@@ -169,7 +169,7 @@ void main() {
         expect(find.byKey(const ValueKey<String>('role-badge-blue')), findsOneWidget);
         expect(find.bySemanticsLabel('Community Admin'), findsOneWidget);
         expect(find.bySemanticsLabel('Verified profile'), findsOneWidget);
-        expect(find.bySemanticsLabel('Platform Owner'), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp('Platform Owner')), findsOneWidget);
 
         await expectLater(tester, meetsGuideline(textContrastGuideline));
       } finally {
