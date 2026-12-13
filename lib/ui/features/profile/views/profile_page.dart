@@ -132,6 +132,8 @@ class _ProfilePageState extends State<ProfilePage> {
     FollowListSheet.show(
       context,
       title: followers ? 'Followers' : 'Following',
+      totalCount:
+          followers ? _viewModel.followerCount : _viewModel.followingCount,
       futureProfiles: followers
           ? widget.profileRepository.getFollowerProfiles(userId)
           : widget.profileRepository.getFollowingProfiles(userId),

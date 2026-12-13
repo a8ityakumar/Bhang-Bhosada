@@ -115,6 +115,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
     FollowListSheet.show(
       context,
       title: followers ? 'Followers' : 'Following',
+      totalCount: followers ? _followerCount : _followingCount,
       futureProfiles: followers
           ? repo.getFollowerProfiles(widget.author.id)
           : repo.getFollowingProfiles(widget.author.id),

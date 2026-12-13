@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
+import '../../../core/utils/count_formatter.dart';
 import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/user_avatar.dart';
@@ -73,21 +74,7 @@ class CampusProfileHeroCard extends StatelessWidget {
     }
   }
 
-  static String _formatStatCount(int count) {
-    if (count >= 1000000) {
-      final formatted = (count / 1000000).toStringAsFixed(1);
-      return formatted.endsWith('.0')
-          ? '${formatted.substring(0, formatted.length - 2)}M'
-          : '${formatted}M';
-    }
-    if (count >= 1000) {
-      final formatted = (count / 1000).toStringAsFixed(1);
-      return formatted.endsWith('.0')
-          ? '${formatted.substring(0, formatted.length - 2)}K'
-          : '${formatted}K';
-    }
-    return '$count';
-  }
+  static String _formatStatCount(int count) => CountFormatter.compact(count);
 
   @override
   Widget build(BuildContext context) {
@@ -696,6 +683,7 @@ class FollowListSheet extends StatelessWidget {
     required this.title,
     required this.futureProfiles,
     required this.onSelectProfile,
+    this.totalCount,
   });
 
   /// Sheet title (`Followers` or `Following`).
@@ -707,12 +695,16 @@ class FollowListSheet extends StatelessWidget {
   /// Called when a member row is tapped.
   final ValueChanged<AppProfile> onSelectProfile;
 
+  /// Optional formatted total counter shown alongside [title] (e.g. `10.9k`).
+  final int? totalCount;
+
   /// Shows [FollowListSheet] modally.
   static Future<void> show(
     BuildContext context, {
     required String title,
     required Future<List<AppProfile>> futureProfiles,
     required ValueChanged<AppProfile> onSelectProfile,
+    int? totalCount,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -723,6 +715,7 @@ class FollowListSheet extends StatelessWidget {
         title: title,
         futureProfiles: futureProfiles,
         onSelectProfile: onSelectProfile,
+        totalCount: totalCount,
       ),
     );
   }
@@ -736,17 +729,38 @@ class FollowListSheet extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
+            child: Row(
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
-              ),
+                if (totalCount != null) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      CountFormatter.compact(totalCount!),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           const Divider(height: 1),

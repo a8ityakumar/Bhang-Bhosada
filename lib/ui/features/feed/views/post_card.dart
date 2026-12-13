@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
+import '../../../core/utils/count_formatter.dart';
 import '../../../core/widgets/file_attachment_card.dart';
 import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/role_badge.dart';
@@ -73,15 +74,7 @@ class PostCard extends StatelessWidget {
     return DateFormat('MMM d').format(dt);
   }
 
-  String _compactCount(int count) {
-    if (count >= 1000000) {
-      return '${(count / 1000000).toStringAsFixed(1)}M';
-    }
-    if (count >= 1000) {
-      return '${(count / 1000).toStringAsFixed(1)}K';
-    }
-    return '$count';
-  }
+  String _compactCount(int count) => CountFormatter.compact(count);
 
   @override
   Widget build(BuildContext context) {

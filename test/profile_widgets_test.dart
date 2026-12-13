@@ -4,6 +4,7 @@ import 'package:open_campus/domain/models/app_profile.dart';
 import 'package:open_campus/domain/models/media_kind.dart';
 import 'package:open_campus/domain/models/post.dart';
 import 'package:open_campus/ui/core/theme/app_theme.dart';
+import 'package:open_campus/ui/core/utils/count_formatter.dart';
 import 'package:open_campus/ui/core/widgets/liquid_glass.dart';
 import 'package:open_campus/ui/features/profile/views/profile_header_widgets.dart';
 
@@ -160,14 +161,19 @@ void main() {
 
       expect(find.text('Follow'), findsOneWidget);
       expect(find.text('Message'), findsNothing);
-      expect(find.text('10.9K'), findsOneWidget);
+      expect(find.text('10.9k'), findsOneWidget);
       expect(
         find.ancestor(
-          of: find.text('10.9K'),
+          of: find.text('10.9k'),
           matching: find.byType(InkWell),
         ),
         findsNothing,
       );
+
+      expect(CountFormatter.compact(10900), '10.9k');
+      expect(CountFormatter.compact(11000000), '11M');
+      expect(CountFormatter.compact(2000000000), '2B');
+      expect(CountFormatter.compact(999), '999');
 
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(textContrastGuideline));
