@@ -100,7 +100,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('OWNER'), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('role-badge-gold')), findsOneWidget);
+        expect(find.bySemanticsLabel('Platform Owner'), findsOneWidget);
         expect(find.text('Pinned announcement'), findsOneWidget);
         expect(find.byTooltip('Unpin post'), findsOneWidget);
         expect(find.byTooltip('Remove post (Moderation)'), findsOneWidget);
@@ -122,7 +123,8 @@ void main() {
       }
     });
 
-    testWidgets('CampusProfileHeroCard renders OWNER/ADMIN badges cleanly',
+    testWidgets(
+        'Owner & Admin use golden scalloped seal badge while verified members use blue badge',
         (WidgetTester tester) async {
       final handle = tester.ensureSemantics();
       try {
@@ -134,6 +136,11 @@ void main() {
                 children: const [
                   RoleBadge.fromRole(
                     role: ProfileRole.admin,
+                    isVerified: true,
+                    compact: true,
+                  ),
+                  RoleBadge.fromRole(
+                    role: ProfileRole.member,
                     isVerified: true,
                     compact: true,
                   ),
@@ -158,8 +165,11 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('ADMIN'), findsOneWidget);
-        expect(find.text('OWNER'), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('role-badge-gold')), findsNWidgets(2));
+        expect(find.byKey(const ValueKey<String>('role-badge-blue')), findsOneWidget);
+        expect(find.bySemanticsLabel('Community Admin'), findsOneWidget);
+        expect(find.bySemanticsLabel('Verified profile'), findsOneWidget);
+        expect(find.bySemanticsLabel('Platform Owner'), findsOneWidget);
 
         await expectLater(tester, meetsGuideline(textContrastGuideline));
       } finally {

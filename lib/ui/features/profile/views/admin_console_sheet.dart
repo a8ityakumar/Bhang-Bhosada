@@ -423,7 +423,11 @@ class _MemberAccessTile extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        RoleBadge(profile: member, compact: true),
+                        RoleBadge(
+                          profile: member,
+                          compact: true,
+                          showLabel: true,
+                        ),
                       ],
                     ),
                     const SizedBox(height: 2),
@@ -457,15 +461,15 @@ class _MemberAccessTile extends StatelessWidget {
                 _AccessToggleChip(
                   selected: member.isAdmin,
                   icon: member.isAdmin
-                      ? Icons.verified_user_rounded
+                      ? Icons.verified_rounded
                       : Icons.shield_outlined,
                   label: member.isAdmin ? 'Admin' : 'Make Admin',
                   selectedBg: isDark
-                      ? const Color(0xFF0A1B2E)
-                      : const Color(0xFFE3F2FD),
+                      ? const Color(0xFF1F1603)
+                      : const Color(0xFFFFF4D6),
                   selectedFg: isDark
-                      ? const Color(0xFF7CC0FF)
-                      : const Color(0xFF0B4699),
+                      ? const Color(0xFFFAD15A)
+                      : const Color(0xFF704200),
                   onTap: onToggleAdmin,
                 ),
                 _AccessToggleChip(

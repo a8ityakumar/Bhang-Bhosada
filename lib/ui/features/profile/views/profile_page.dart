@@ -12,6 +12,7 @@ import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/liquid_glass.dart';
+import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../auth/views/auth_sheet.dart';
 import '../../feed/view_models/feed_view_model.dart';
@@ -690,8 +691,8 @@ class _AdminPowersBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final accent = isDark ? const Color(0xFF7CC0FF) : const Color(0xFF0B4699);
-    final bg = isDark ? const Color(0xFF081422) : const Color(0xFFEAF4FF);
+    final accent = isDark ? const Color(0xFFFAD15A) : const Color(0xFF704200);
+    final bg = isDark ? const Color(0xFF171204) : const Color(0xFFFFF7E0);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -702,7 +703,10 @@ class _AdminPowersBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.verified_user_rounded, size: 20, color: accent),
+          const RoleBadge.fromRole(
+            role: ProfileRole.admin,
+            isVerified: true,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
