@@ -10,8 +10,9 @@ class RoleBadge extends StatelessWidget {
     super.key,
     required AppProfile profile,
     this.compact = false,
-  })  : role = profile.role,
-        isVerified = profile.isVerified;
+  })  : _profile = profile,
+        role = ProfileRole.member,
+        isVerified = false;
 
   /// Creates a [RoleBadge] directly from [role] and [isVerified].
   const RoleBadge.fromRole({
@@ -19,12 +20,14 @@ class RoleBadge extends StatelessWidget {
     required this.role,
     this.isVerified = false,
     this.compact = false,
-  });
+  }) : _profile = null;
 
-  /// Assigned privilege role.
+  final AppProfile? _profile;
+
+  /// Assigned privilege role when constructed via [RoleBadge.fromRole].
   final ProfileRole role;
 
-  /// Whether the profile has been verified.
+  /// Whether the profile has been verified when constructed via [RoleBadge.fromRole].
   final bool isVerified;
 
   /// Renders a sleek inline version sized for timeline rows and comment headers.
@@ -32,13 +35,16 @@ class RoleBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!isVerified && role == ProfileRole.member) {
+    final effectiveRole = _profile?.role ?? role;
+    final effectiveVerified = _profile?.isVerified ?? isVerified;
+
+    if (!effectiveVerified && effectiveRole == ProfileRole.member) {
       return const SizedBox.shrink();
     }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    if (role == ProfileRole.owner) {
+    if (effectiveRole == ProfileRole.owner) {
       final bg = isDark ? const Color(0xFF1F1603) : const Color(0xFFFFF4D6);
       final fg = isDark ? const Color(0xFFFAD15A) : const Color(0xFF704200);
       final border = isDark
@@ -55,7 +61,7 @@ class RoleBadge extends StatelessWidget {
       );
     }
 
-    if (role == ProfileRole.admin) {
+    if (effectiveRole == ProfileRole.admin) {
       final bg = isDark ? const Color(0xFF0A1B2E) : const Color(0xFFE3F2FD);
       final fg = isDark ? const Color(0xFF7CC0FF) : const Color(0xFF0B4699);
       final border = isDark
