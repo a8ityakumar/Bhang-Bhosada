@@ -51,9 +51,9 @@ class FloatingPillDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final pillTint = isDark ? const Color(0xFF0A0A0C) : Colors.white;
+    final pillTint = isDark ? const Color(0xFF101014) : Colors.white;
     final pillBorder = isDark
-        ? Colors.white.withValues(alpha: 0.14)
+        ? Colors.white.withValues(alpha: 0.16)
         : Colors.black.withValues(alpha: 0.08);
 
     return SafeArea(

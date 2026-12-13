@@ -4,11 +4,14 @@ import 'package:mime/mime.dart';
 import 'package:path/path.dart' as p;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../domain/models/activity_notification.dart';
+import '../../domain/models/app_profile.dart';
 import '../../domain/models/media_kind.dart';
 import '../../domain/models/post.dart';
 import '../../domain/models/post_comment.dart';
 import '../models/comment_api_model.dart';
 import '../models/post_api_model.dart';
+import '../models/profile_api_model.dart';
 import '../services/supabase_service.dart';
 
 /// Repository handling feed retrieval, universal file uploads, likes, bookmarks, and comments.
@@ -166,6 +169,98 @@ class FeedRepository {
   /// Deletes a comment by [commentId].
   Future<void> deleteComment(String commentId) {
     return _service.deleteComment(commentId);
+  }
+
+  /// Loads merged real-time notifications (likes, comments, new followers)
+  /// for the currently signed-in member.
+  Future<List<ActivityNotification>> getNotifications() async {
+    final user = _service.currentUser;
+    if (user == null) return const <ActivityNotification>[];
+
+    final results = await Future.wait<List<Map<String, dynamic>>>(
+      <Future<List<Map<String, dynamic>>>>[
+        _service.fetchPostLikeNotifications(user.id),
+        _service.fetchCommentNotifications(user.id),
+        _service.fetchFollowNotifications(user.id),
+      ],
+    );
+
+    final items = <ActivityNotification>[];
+
+    AppProfile parseActor(dynamic raw, String fallbackId) {
+      if (raw is Map<String, dynamic>) {
+        return ProfileApiModel.fromJson(raw).toDomain();
+      }
+      return AppProfile(id: fallbackId, displayName: 'Member');
+    }
+
+    String? parsePostPreview(dynamic rawPost) {
+      if (rawPost is Map<String, dynamic>) {
+        final caption = (rawPost['caption'] as String?)?.trim() ?? '';
+        if (caption.isNotEmpty) return caption;
+        final fileName = (rawPost['file_name'] as String?)?.trim() ?? '';
+        if (fileName.isNotEmpty) return fileName;
+      }
+      return null;
+    }
+
+    for (final row in results[0]) {
+      final postId = row['post_id'] as String?;
+      final actorId = row['user_id'] as String?;
+      final createdRaw = row['created_at'] as String?;
+      if (postId == null || actorId == null || createdRaw == null) continue;
+      items.add(
+        ActivityNotification(
+          id: 'like_${postId}_$actorId',
+          kind: ActivityKind.like,
+          actor: parseActor(row['profiles'], actorId),
+          createdAt: DateTime.parse(createdRaw),
+          postId: postId,
+          postPreview: parsePostPreview(row['posts']),
+        ),
+      );
+    }
+
+    for (final row in results[1]) {
+      final commentId = row['id'] as String?;
+      final postId = row['post_id'] as String?;
+      final actorId = row['author_id'] as String?;
+      final createdRaw = row['created_at'] as String?;
+      if (commentId == null ||
+          postId == null ||
+          actorId == null ||
+          createdRaw == null) {
+        continue;
+      }
+      items.add(
+        ActivityNotification(
+          id: 'comment_$commentId',
+          kind: ActivityKind.comment,
+          actor: parseActor(row['profiles'], actorId),
+          createdAt: DateTime.parse(createdRaw),
+          postId: postId,
+          postPreview: parsePostPreview(row['posts']),
+          commentBody: (row['body'] as String?)?.trim(),
+        ),
+      );
+    }
+
+    for (final row in results[2]) {
+      final actorId = row['follower_id'] as String?;
+      final createdRaw = row['created_at'] as String?;
+      if (actorId == null || createdRaw == null) continue;
+      items.add(
+        ActivityNotification(
+          id: 'follow_$actorId',
+          kind: ActivityKind.follow,
+          actor: parseActor(row['profiles'], actorId),
+          createdAt: DateTime.parse(createdRaw),
+        ),
+      );
+    }
+
+    items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return items;
   }
 
   /// Subscribes to live post table changes.

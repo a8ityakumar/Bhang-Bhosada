@@ -409,6 +409,65 @@ class SupabaseService {
         .eq('following_id', followingId);
   }
 
+  /// Fetches recent likes received on [userId]'s posts from other members.
+  Future<List<Map<String, dynamic>>> fetchPostLikeNotifications(
+    String userId, {
+    int limit = 30,
+  }) {
+    return _client
+        .from('post_likes')
+        .select('''
+          post_id,
+          user_id,
+          created_at,
+          profiles!post_likes_user_id_fkey($_profileColumns),
+          posts!post_likes_post_id_fkey!inner(id, author_id, caption, file_name)
+        ''')
+        .eq('posts.author_id', userId)
+        .neq('user_id', userId)
+        .order('created_at', ascending: false)
+        .limit(limit);
+  }
+
+  /// Fetches recent comments left on [userId]'s posts by other members.
+  Future<List<Map<String, dynamic>>> fetchCommentNotifications(
+    String userId, {
+    int limit = 30,
+  }) {
+    return _client
+        .from('comments')
+        .select('''
+          id,
+          post_id,
+          author_id,
+          body,
+          created_at,
+          profiles!comments_author_id_fkey($_profileColumns),
+          posts!comments_post_id_fkey!inner(id, author_id, caption, file_name)
+        ''')
+        .eq('posts.author_id', userId)
+        .neq('author_id', userId)
+        .order('created_at', ascending: false)
+        .limit(limit);
+  }
+
+  /// Fetches recent followers for [userId] with their profile details.
+  Future<List<Map<String, dynamic>>> fetchFollowNotifications(
+    String userId, {
+    int limit = 30,
+  }) {
+    return _client
+        .from('follows')
+        .select('''
+          follower_id,
+          created_at,
+          profiles!follows_follower_id_fkey($_profileColumns)
+        ''')
+        .eq('following_id', userId)
+        .order('created_at', ascending: false)
+        .limit(limit);
+  }
+
   /// Subscribes to real-time INSERT/DELETE changes on `public.posts`.
   RealtimeChannel subscribeToPostChanges(void Function() onChanged) {
     return _client

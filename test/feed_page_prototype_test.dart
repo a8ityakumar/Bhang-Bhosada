@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_campus/data/repositories/auth_repository.dart';
 import 'package:open_campus/data/repositories/feed_repository.dart';
+import 'package:open_campus/domain/models/activity_notification.dart';
 import 'package:open_campus/domain/models/app_profile.dart';
 import 'package:open_campus/domain/models/media_kind.dart';
 import 'package:open_campus/domain/models/post.dart';
@@ -29,6 +30,11 @@ class _FakeFeedRepository extends Fake implements FeedRepository {
   @override
   Future<List<Post>> getPosts({MediaKind? mediaKind, String? authorId}) async {
     return _posts;
+  }
+
+  @override
+  Future<List<ActivityNotification>> getNotifications() async {
+    return const <ActivityNotification>[];
   }
 }
 

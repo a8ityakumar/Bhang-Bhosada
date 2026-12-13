@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
+import '../../../../domain/models/activity_notification.dart';
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 
@@ -29,7 +30,9 @@ class FeedViewModel extends ChangeNotifier {
   RealtimeChannel? _followChannel;
 
   List<Post> _allPosts = const <Post>[];
+  List<ActivityNotification> _notifications = const <ActivityNotification>[];
   Set<String> _followingIds = const <String>{};
+  DateTime? _lastSeenNotificationAt;
   MediaKind? _selectedFilter;
   String? _selectedCampusTag;
   bool _followingOnly = false;
@@ -39,6 +42,25 @@ class FeedViewModel extends ChangeNotifier {
 
   /// All loaded posts before local search or campus filtering.
   List<Post> get allPosts => _allPosts;
+
+  /// Recent activity notifications (likes, comments, new followers).
+  List<ActivityNotification> get notifications => _notifications;
+
+  /// Whether there are unseen notifications since the user last opened the sheet.
+  bool get hasUnreadNotifications {
+    if (_notifications.isEmpty) return false;
+    final seenAt = _lastSeenNotificationAt;
+    if (seenAt == null) return true;
+    return _notifications.first.createdAt.isAfter(seenAt);
+  }
+
+  /// Marks loaded notifications as seen.
+  void markNotificationsSeen() {
+    _lastSeenNotificationAt = _notifications.isNotEmpty
+        ? _notifications.first.createdAt
+        : DateTime.now().toUtc();
+    notifyListeners();
+  }
 
   /// Member IDs the current user follows.
   Set<String> get followingIds => _followingIds;
@@ -204,12 +226,15 @@ class FeedViewModel extends ChangeNotifier {
         final results = await Future.wait<dynamic>(<Future<dynamic>>[
           postsFuture,
           profileRepo.getFollowingIds(userId),
+          _feedRepository.getNotifications(),
         ]);
         _allPosts = results[0] as List<Post>;
         _followingIds = results[1] as Set<String>;
+        _notifications = results[2] as List<ActivityNotification>;
       } else {
         _allPosts = await postsFuture;
         _followingIds = const <String>{};
+        _notifications = const <ActivityNotification>[];
       }
       _errorMessage = null;
     } on PostgrestException catch (error) {

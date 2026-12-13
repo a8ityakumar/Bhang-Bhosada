@@ -31,8 +31,7 @@ class PostCard extends StatelessWidget {
   /// Whether the signed-in user authored this post.
   final bool isOwner;
 
-  /// Renders as a flat edge-to-edge timeline row (as on the Home feed prototype)
-  /// instead of a standalone floating card.
+  /// Renders as a flat edge-to-edge timeline row instead of a boxed card.
   final bool flatTimeline;
 
   /// Called when the user taps the like button.
@@ -84,134 +83,122 @@ class PostCard extends StatelessWidget {
         ? const Color(0xFFFF5C5C)
         : const Color(0xFFD32F2F);
 
-    final authorTitleRow = Wrap(
-      spacing: 6,
-      runSpacing: 2,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    final authorIdentityRow = Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text(
-          post.author.handleLabel,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: theme.colorScheme.onSurface,
-            letterSpacing: -0.1,
-          ),
+        UserAvatar(
+          name: post.author.primaryLabel,
+          avatarUrl: post.author.avatarUrl,
+          radius: 19,
+          decorative: true,
         ),
-        Text(
-          '• ${_formatTimestamp(post.createdAt)}',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        if (campusTag.isNotEmpty)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              campusTag,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
+        const SizedBox(width: 12),
+        Expanded(
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                post.author.handleLabel,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.onSurface,
+                  letterSpacing: -0.1,
+                ),
               ),
+              Text(
+                '· ${_formatTimestamp(post.createdAt)}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              if (campusTag.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    campusTag,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    final headerRow = Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: onAuthorTap != null
+              ? Semantics(
+                  button: true,
+                  label: 'View profile of ${post.author.primaryLabel}',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: onAuthorTap,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: authorIdentityRow,
+                      ),
+                    ),
+                  ),
+                )
+              : ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: authorIdentityRow,
+                  ),
+                ),
+        ),
+        if (isOwner && onDelete != null)
+          IconButton(
+            tooltip: 'Delete post',
+            onPressed: onDelete,
+            icon: Icon(
+              Icons.delete_outline_rounded,
+              size: 19,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
       ],
     );
 
-    final avatarWidget = UserAvatar(
-      name: post.author.primaryLabel,
-      avatarUrl: post.author.avatarUrl,
-      radius: 19,
-      decorative: true,
-    );
-
-    final content = Row(
+    final bodyIndent = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (onAuthorTap != null)
-          Semantics(
-            button: true,
-            excludeSemantics: true,
-            label: 'View profile of ${post.author.primaryLabel}',
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onAuthorTap,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: avatarWidget,
-                ),
-              ),
-            ),
-          )
-        else
-          Padding(
-            padding: const EdgeInsets.only(top: 2, right: 4),
-            child: avatarWidget,
-          ),
-        const SizedBox(width: 8),
-        Expanded(
+        headerRow,
+        Padding(
+          padding: const EdgeInsets.only(left: 50),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: onAuthorTap != null
-                        ? Semantics(
-                            button: true,
-                            label: 'View profile of ${post.author.primaryLabel}',
-                            child: InkWell(
-                              onTap: onAuthorTap,
-                              borderRadius: BorderRadius.circular(10),
-                              child: ConstrainedBox(
-                                constraints:
-                                    const BoxConstraints(minHeight: 48),
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: authorTitleRow,
-                                ),
-                              ),
-                            ),
-                          )
-                        : ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 48),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: authorTitleRow,
-                            ),
-                          ),
-                  ),
-                  if (isOwner && onDelete != null)
-                    IconButton(
-                      tooltip: 'Delete post',
-                      onPressed: onDelete,
-                      icon: Icon(
-                        Icons.delete_outline_rounded,
-                        size: 20,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                ],
-              ),
               if (post.caption.trim().isNotEmpty) ...[
-                const SizedBox(height: 2),
                 Text(
                   post.caption.trim(),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontSize: 15,
-                    height: 1.4,
+                    height: 1.42,
                     color: theme.colorScheme.onSurface,
                   ),
                 ),
               ],
               if (post.hasAttachment) ...[
-                const SizedBox(height: 10),
+                if (post.caption.trim().isNotEmpty) const SizedBox(height: 10),
                 if (post.mediaKind == MediaKind.image)
                   Semantics(
                     button: true,
@@ -226,6 +213,7 @@ class PostCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(18),
                         child: Container(
                           decoration: BoxDecoration(
+                            color: theme.colorScheme.surfaceContainer,
                             borderRadius: BorderRadius.circular(18),
                             border: Border.all(
                               color: theme.colorScheme.outlineVariant,
@@ -238,7 +226,7 @@ class PostCard extends StatelessWidget {
                               children: [
                                 ConstrainedBox(
                                   constraints: const BoxConstraints(
-                                    minHeight: 48,
+                                    minHeight: 160,
                                     maxHeight: 360,
                                   ),
                                   child: Image.network(
@@ -343,7 +331,7 @@ class PostCard extends StatelessWidget {
                         post.isBookmarkedByMe
                             ? Icons.bookmark_rounded
                             : Icons.bookmark_border_rounded,
-                        size: 20,
+                        size: 19,
                         color: post.isBookmarkedByMe
                             ? theme.colorScheme.onSurface
                             : theme.colorScheme.onSurfaceVariant,
@@ -356,7 +344,7 @@ class PostCard extends StatelessWidget {
                       onPressed: onShare,
                       icon: Icon(
                         Icons.ios_share_rounded,
-                        size: 19,
+                        size: 18,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -372,8 +360,8 @@ class PostCard extends StatelessWidget {
       return InkWell(
         onTap: onOpenComments,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-          child: content,
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+          child: bodyIndent,
         ),
       );
     }
@@ -382,8 +370,8 @@ class PostCard extends StatelessWidget {
       borderRadius: 24,
       blurSigma: 20,
       onTap: onOpenComments,
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
-      child: content,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: bodyIndent,
     );
   }
 }
@@ -423,7 +411,7 @@ class _ActionButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 19, color: color),
+                Icon(icon, size: 18, color: color),
                 const SizedBox(width: 5),
                 Text(
                   label,
