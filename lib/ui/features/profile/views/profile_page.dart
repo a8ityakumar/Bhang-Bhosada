@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../data/repositories/account_repository.dart';
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
@@ -30,6 +31,7 @@ class ProfilePage extends StatefulWidget {
     required this.profileRepository,
     required this.feedRepository,
     required this.feedViewModel,
+    this.accountRepository,
   });
 
   /// Repository handling sign-out and current user identity.
@@ -43,6 +45,9 @@ class ProfilePage extends StatefulWidget {
 
   /// Shared feed view model for syncing likes, bookmarks, and deletions.
   final FeedViewModel feedViewModel;
+
+  /// Optional multi-account switcher repository.
+  final AccountRepository? accountRepository;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -71,6 +76,20 @@ class _ProfilePageState extends State<ProfilePage> {
     _authSub?.cancel();
     _viewModel.dispose();
     super.dispose();
+  }
+
+  Future<void> _handleSignOut() async {
+    final userId = widget.authRepository.currentUser?.id;
+    final accountRepo = widget.accountRepository;
+    if (accountRepo != null && userId != null) {
+      await accountRepo.removeAccount(userId);
+      if (mounted) {
+        await _viewModel.load();
+        await widget.feedViewModel.refresh(silent: true);
+      }
+      return;
+    }
+    await _viewModel.signOut();
   }
 
   Future<void> _openSignIn() async {
@@ -261,7 +280,14 @@ class _ProfilePageState extends State<ProfilePage> {
                                 websiteUrl: websiteController.text,
                               );
                               if (ok && sheetContext.mounted) {
-                                Navigator.of(sheetContext).pop();
+                                final updatedProfile = _viewModel.profile;
+                                if (updatedProfile != null) {
+                                  await widget.accountRepository
+                                      ?.updateProfileSnapshot(updatedProfile);
+                                }
+                                if (sheetContext.mounted) {
+                                  Navigator.of(sheetContext).pop();
+                                }
                                 await widget.feedViewModel
                                     .refresh(silent: true);
                               }
@@ -422,7 +448,7 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
             actions: [
               TextButton(
-                onPressed: _viewModel.signOut,
+                onPressed: _handleSignOut,
                 child: const Text('Sign Out'),
               ),
             ],

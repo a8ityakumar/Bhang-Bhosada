@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../../data/repositories/account_repository.dart';
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../core/widgets/floating_pill_dock.dart';
 import '../../../core/widgets/liquid_glass.dart';
+import '../../auth/views/account_switcher_sheet.dart';
 import '../../auth/views/auth_sheet.dart';
 import '../../composer/views/composer_sheet.dart';
 import '../../explore/views/explore_page.dart';
@@ -20,6 +22,7 @@ class HomeShell extends StatefulWidget {
     required this.authRepository,
     required this.profileRepository,
     required this.feedRepository,
+    this.accountRepository,
   });
 
   /// Repository managing auth sessions.
@@ -30,6 +33,9 @@ class HomeShell extends StatefulWidget {
 
   /// Repository managing posts, uploads, likes, bookmarks, and comments.
   final FeedRepository feedRepository;
+
+  /// Repository managing saved multi-account sessions on this device.
+  final AccountRepository? accountRepository;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -66,6 +72,7 @@ class _HomeShellState extends State<HomeShell> {
       feedRepository: widget.feedRepository,
       authRepository: widget.authRepository,
       profileRepository: widget.profileRepository,
+      accountRepository: widget.accountRepository,
     )..initialize();
   }
 
@@ -94,6 +101,22 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  Future<void> _openAccountSwitcher() async {
+    final accountRepo = widget.accountRepository;
+    if (accountRepo == null) {
+      await _ensureSignedIn();
+      return;
+    }
+    final changed = await AccountSwitcherSheet.show(
+      context,
+      accountRepository: accountRepo,
+      authRepository: widget.authRepository,
+    );
+    if (changed && mounted) {
+      await _feedViewModel.refresh();
+    }
+  }
+
   Future<void> _openCreateComposer() async {
     if (!await _ensureSignedIn() || !mounted) return;
     final created = await ComposerSheet.show(
@@ -116,6 +139,8 @@ class _HomeShellState extends State<HomeShell> {
         profileRepository: widget.profileRepository,
         onEnsureSignedIn: _ensureSignedIn,
         onOpenProfileTab: () => _selectTab(2),
+        onLongPressAccount:
+            widget.accountRepository != null ? _openAccountSwitcher : null,
         onCreateTap: _openCreateComposer,
       ),
       ExplorePage(
@@ -130,6 +155,7 @@ class _HomeShellState extends State<HomeShell> {
         profileRepository: widget.profileRepository,
         feedRepository: widget.feedRepository,
         feedViewModel: _feedViewModel,
+        accountRepository: widget.accountRepository,
       ),
     ];
 

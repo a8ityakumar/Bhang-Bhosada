@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/supabase_config.dart';
+import 'data/repositories/account_repository.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/feed_repository.dart';
 import 'data/repositories/profile_repository.dart';
@@ -24,12 +25,18 @@ Future<void> main() async {
   final authRepository = AuthRepository(supabaseService: supabaseService);
   final profileRepository = ProfileRepository(supabaseService: supabaseService);
   final feedRepository = FeedRepository(supabaseService: supabaseService);
+  final accountRepository = AccountRepository(
+    supabaseService: supabaseService,
+    profileRepository: profileRepository,
+  );
+  await accountRepository.initialize();
 
   runApp(
     OpenCampusApp(
       authRepository: authRepository,
       profileRepository: profileRepository,
       feedRepository: feedRepository,
+      accountRepository: accountRepository,
     ),
   );
 }
@@ -42,6 +49,7 @@ class OpenCampusApp extends StatefulWidget {
     required this.authRepository,
     required this.profileRepository,
     required this.feedRepository,
+    this.accountRepository,
   });
 
   /// Repository handling user sessions.
@@ -52,6 +60,9 @@ class OpenCampusApp extends StatefulWidget {
 
   /// Repository handling posts, universal uploads, likes, bookmarks, and comments.
   final FeedRepository feedRepository;
+
+  /// Repository managing saved multi-account sessions on this device.
+  final AccountRepository? accountRepository;
 
   @override
   State<OpenCampusApp> createState() => _OpenCampusAppState();
@@ -98,6 +109,7 @@ class _OpenCampusAppState extends State<OpenCampusApp> {
                 authRepository: widget.authRepository,
                 profileRepository: widget.profileRepository,
                 feedRepository: widget.feedRepository,
+                accountRepository: widget.accountRepository,
               )
             : WelcomeAuthPage(
                 key: const ValueKey<String>('welcome-auth'),

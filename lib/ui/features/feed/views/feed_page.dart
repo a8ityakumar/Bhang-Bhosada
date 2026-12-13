@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../data/repositories/auth_repository.dart';
@@ -43,6 +44,7 @@ class FeedPage extends StatefulWidget {
     required this.onEnsureSignedIn,
     this.profileRepository,
     this.onOpenProfileTab,
+    this.onLongPressAccount,
     this.onCreateTap,
   });
 
@@ -63,6 +65,9 @@ class FeedPage extends StatefulWidget {
 
   /// Navigates directly to the user's Space profile tab.
   final VoidCallback? onOpenProfileTab;
+
+  /// Opens the multi-account switcher sheet on long-press of the top-right DP.
+  final VoidCallback? onLongPressAccount;
 
   /// Opens the post/file creation composer.
   final VoidCallback? onCreateTap;
@@ -353,6 +358,9 @@ class _FeedPageState extends State<FeedPage> {
       builder: (context, _) {
         final posts = _filteredPosts();
         final hasUnread = widget.viewModel.hasUnreadNotifications;
+        final currentProfile = widget.viewModel.currentProfile;
+        final accountAvatarName = currentProfile?.primaryLabel ?? avatarLabel;
+        final accountAvatarUrl = currentProfile?.avatarUrl;
 
         return Scaffold(
           backgroundColor: isDark ? Colors.black : Colors.transparent,
@@ -421,19 +429,33 @@ class _FeedPageState extends State<FeedPage> {
                             label: widget.viewModel.isSignedIn
                                 ? 'Open Space profile'
                                 : 'Sign in or open Space',
-                            child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: widget.viewModel.isSignedIn
-                                  ? widget.onOpenProfileTab
-                                  : widget.onEnsureSignedIn,
-                              child: SizedBox(
-                                width: 48,
-                                height: 48,
-                                child: Center(
-                                  child: UserAvatar(
-                                    name: avatarLabel,
-                                    radius: 16,
-                                    decorative: true,
+                            hint: widget.onLongPressAccount != null
+                                ? 'Long press to switch accounts'
+                                : null,
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                key: const Key('feed-account-dp-button'),
+                                customBorder: const CircleBorder(),
+                                onTap: widget.viewModel.isSignedIn
+                                    ? widget.onOpenProfileTab
+                                    : widget.onEnsureSignedIn,
+                                onLongPress: widget.onLongPressAccount == null
+                                    ? null
+                                    : () {
+                                        HapticFeedback.mediumImpact();
+                                        widget.onLongPressAccount!();
+                                      },
+                                child: SizedBox(
+                                  width: 48,
+                                  height: 48,
+                                  child: Center(
+                                    child: UserAvatar(
+                                      name: accountAvatarName,
+                                      avatarUrl: accountAvatarUrl,
+                                      radius: 16,
+                                      decorative: true,
+                                    ),
                                   ),
                                 ),
                               ),

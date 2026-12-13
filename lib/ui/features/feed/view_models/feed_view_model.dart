@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../data/repositories/account_repository.dart';
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/activity_notification.dart';
+import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 
@@ -17,18 +19,22 @@ class FeedViewModel extends ChangeNotifier {
     required FeedRepository feedRepository,
     required AuthRepository authRepository,
     ProfileRepository? profileRepository,
+    AccountRepository? accountRepository,
   })  : _feedRepository = feedRepository,
         _authRepository = authRepository,
-        _profileRepository = profileRepository;
+        _profileRepository = profileRepository,
+        _accountRepository = accountRepository;
 
   final FeedRepository _feedRepository;
   final AuthRepository _authRepository;
   final ProfileRepository? _profileRepository;
+  final AccountRepository? _accountRepository;
 
   StreamSubscription<AuthState>? _authSub;
   RealtimeChannel? _feedChannel;
   RealtimeChannel? _followChannel;
 
+  AppProfile? _currentProfile;
   List<Post> _allPosts = const <Post>[];
   List<ActivityNotification> _notifications = const <ActivityNotification>[];
   Set<String> _followingIds = const <String>{};
@@ -39,6 +45,20 @@ class FeedViewModel extends ChangeNotifier {
   String _searchQuery = '';
   bool _isLoading = false;
   String? _errorMessage;
+
+  /// Profile of the currently active signed-in user (used for header DP, etc.),
+  /// falling back to the cached multi-account snapshot during initial load.
+  AppProfile? get currentProfile {
+    if (_currentProfile != null) return _currentProfile;
+    final saved = _accountRepository?.activeSavedAccount;
+    if (saved == null) return null;
+    return AppProfile(
+      id: saved.id,
+      displayName: saved.displayName,
+      username: saved.username,
+      avatarUrl: saved.avatarUrl,
+    );
+  }
 
   /// All loaded posts before local search or campus filtering.
   List<Post> get allPosts => _allPosts;
@@ -227,14 +247,20 @@ class FeedViewModel extends ChangeNotifier {
           postsFuture,
           profileRepo.getFollowingIds(userId),
           _feedRepository.getNotifications(),
+          profileRepo.getProfile(userId),
         ]);
         _allPosts = results[0] as List<Post>;
         _followingIds = results[1] as Set<String>;
         _notifications = results[2] as List<ActivityNotification>;
+        _currentProfile = results[3] as AppProfile?;
+        if (_currentProfile != null) {
+          _accountRepository?.updateProfileSnapshot(_currentProfile!);
+        }
       } else {
         _allPosts = await postsFuture;
         _followingIds = const <String>{};
         _notifications = const <ActivityNotification>[];
+        _currentProfile = null;
       }
       _errorMessage = null;
     } on PostgrestException catch (error) {

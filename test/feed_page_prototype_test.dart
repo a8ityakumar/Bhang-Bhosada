@@ -2,24 +2,50 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_campus/data/repositories/auth_repository.dart';
 import 'package:open_campus/data/repositories/feed_repository.dart';
+import 'package:open_campus/data/repositories/profile_repository.dart';
 import 'package:open_campus/domain/models/activity_notification.dart';
 import 'package:open_campus/domain/models/app_profile.dart';
 import 'package:open_campus/domain/models/media_kind.dart';
 import 'package:open_campus/domain/models/post.dart';
 import 'package:open_campus/ui/core/theme/app_theme.dart';
+import 'package:open_campus/ui/core/widgets/user_avatar.dart';
 import 'package:open_campus/ui/features/feed/view_models/feed_view_model.dart';
 import 'package:open_campus/ui/features/feed/views/feed_page.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class _FakeAuthRepository extends Fake implements AuthRepository {
+  _FakeAuthRepository({this.signedInUser});
+
+  final User? signedInUser;
+
   @override
   Stream<AuthState> get authChanges => const Stream<AuthState>.empty();
 
   @override
-  User? get currentUser => null;
+  User? get currentUser => signedInUser;
 
   @override
-  bool get isSignedIn => false;
+  bool get isSignedIn => signedInUser != null;
+}
+
+class _FakeUser extends Fake implements User {
+  @override
+  String get id => 'u1';
+
+  @override
+  String? get email => 'aditya@campus.edu';
+}
+
+class _FakeProfileRepository extends Fake implements ProfileRepository {
+  @override
+  Future<Set<String>> getFollowingIds(String userId) async => const <String>{};
+
+  @override
+  Future<AppProfile?> getProfile(String userId) async => const AppProfile(
+        id: 'u1',
+        displayName: 'Zara Campus',
+        username: 'zara',
+      );
 }
 
 class _FakeFeedRepository extends Fake implements FeedRepository {
@@ -126,5 +152,52 @@ void main() {
     } finally {
       handle.dispose();
     }
+  });
+
+  testWidgets(
+      'Top-right DP button shows signed-in profile avatar and triggers long-press account switcher',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final authRepo = _FakeAuthRepository(signedInUser: _FakeUser());
+    final feedRepo = _FakeFeedRepository(const <Post>[]);
+    final profileRepo = _FakeProfileRepository();
+    final feedVm = FeedViewModel(
+      feedRepository: feedRepo,
+      authRepository: authRepo,
+      profileRepository: profileRepo,
+    );
+    await feedVm.refresh();
+
+    var longPressed = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: FeedPage(
+          viewModel: feedVm,
+          feedRepository: feedRepo,
+          authRepository: authRepo,
+          profileRepository: profileRepo,
+          onEnsureSignedIn: () async => true,
+          onLongPressAccount: () => longPressed = true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final dpFinder = find.byKey(const Key('feed-account-dp-button'));
+    expect(dpFinder, findsOneWidget);
+    final avatar = tester.widget<UserAvatar>(
+      find.descendant(of: dpFinder, matching: find.byType(UserAvatar)),
+    );
+    expect(avatar.name, 'Zara Campus');
+
+    await tester.longPress(dpFinder);
+    await tester.pumpAndSettle();
+    expect(longPressed, isTrue);
+
+    feedVm.dispose();
   });
 }

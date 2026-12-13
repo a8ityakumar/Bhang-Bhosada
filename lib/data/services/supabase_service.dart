@@ -34,6 +34,9 @@ class SupabaseService {
   /// Returns the currently authenticated user, or `null` when signed out.
   User? get currentUser => _client.auth.currentUser;
 
+  /// Returns the active auth session containing access and refresh tokens, or `null`.
+  Session? get currentSession => _client.auth.currentSession;
+
   /// Emits auth state transitions from Supabase Auth.
   Stream<AuthState> get onAuthStateChange => _client.auth.onAuthStateChange;
 
@@ -80,8 +83,14 @@ class SupabaseService {
     );
   }
 
-  /// Signs out the current user.
-  Future<void> signOut() => _client.auth.signOut();
+  /// Restores an existing user session from a saved [refreshToken].
+  Future<AuthResponse> switchSession(String refreshToken) =>
+      _client.auth.setSession(refreshToken);
+
+  /// Signs out the current user on this device only so other saved device
+  /// sessions keep valid refresh tokens.
+  Future<void> signOut({SignOutScope scope = SignOutScope.local}) =>
+      _client.auth.signOut(scope: scope);
 
   /// Fetches a single profile row for [userId].
   Future<Map<String, dynamic>?> fetchProfile(String userId) {
