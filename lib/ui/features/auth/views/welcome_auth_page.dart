@@ -36,6 +36,7 @@ class _WelcomeAuthPageState extends State<WelcomeAuthPage> {
   late final bool _ownsViewModel;
 
   final _nameController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _campusController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -52,6 +53,7 @@ class _WelcomeAuthPageState extends State<WelcomeAuthPage> {
   @override
   void dispose() {
     _nameController.dispose();
+    _usernameController.dispose();
     _campusController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
@@ -67,6 +69,7 @@ class _WelcomeAuthPageState extends State<WelcomeAuthPage> {
       password: _passwordController.text,
       displayName: _nameController.text,
       campusTag: _campusController.text,
+      username: _usernameController.text,
     );
     if (success && mounted) {
       widget.onAuthenticated?.call();
@@ -234,36 +237,6 @@ class _WelcomeAuthPageState extends State<WelcomeAuthPage> {
                 ),
               ),
               const SizedBox(height: 18),
-              OutlinedButton(
-                onPressed: _viewModel.isSubmitting
-                    ? null
-                    : _viewModel.signInWithGoogle,
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    ExcludeSemantics(child: _GoogleGMark(size: 18)),
-                    SizedBox(width: 10),
-                    Text('Continue with Google'),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  const Expanded(child: Divider()),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Text(
-                      'or continue with email',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  const Expanded(child: Divider()),
-                ],
-              ),
-              const SizedBox(height: 16),
               if (isSignUp) ...[
                 TextField(
                   controller: _nameController,
@@ -273,6 +246,16 @@ class _WelcomeAuthPageState extends State<WelcomeAuthPage> {
                     labelText: 'Full name',
                     hintText: 'Alex Kim',
                     prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _usernameController,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                    labelText: 'Username (optional, unique)',
+                    hintText: 'alex_kim',
+                    prefixIcon: Icon(Icons.alternate_email_rounded, size: 20),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -478,63 +461,4 @@ class _ModeTab extends StatelessWidget {
       ),
     );
   }
-}
-
-class _GoogleGMark extends StatelessWidget {
-  const _GoogleGMark({required this.size});
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: CustomPaint(painter: _GoogleGPainter()),
-    );
-  }
-}
-
-class _GoogleGPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stroke = size.width * 0.19;
-    final rect = Rect.fromLTWH(
-      stroke / 2,
-      stroke / 2,
-      size.width - stroke,
-      size.height - stroke,
-    );
-
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.butt;
-
-    paint.color = const Color(0xFFEA4335);
-    canvas.drawArc(rect, -2.55, 1.85, false, paint);
-
-    paint.color = const Color(0xFFFBBC05);
-    canvas.drawArc(rect, 2.45, 1.30, false, paint);
-
-    paint.color = const Color(0xFF34A853);
-    canvas.drawArc(rect, 0.70, 1.75, false, paint);
-
-    paint.color = const Color(0xFF4285F4);
-    canvas.drawArc(rect, -0.08, 0.88, false, paint);
-
-    final barPaint = Paint()
-      ..color = const Color(0xFF4285F4)
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.butt;
-    final midY = size.height / 2;
-    canvas.drawLine(
-      Offset(size.width * 0.52, midY),
-      Offset(size.width - stroke * 0.15, midY),
-      barPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

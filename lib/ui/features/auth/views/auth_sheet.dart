@@ -33,6 +33,7 @@ class AuthSheet extends StatefulWidget {
 class _AuthSheetState extends State<AuthSheet> {
   late final AuthViewModel _viewModel;
   final _nameController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
@@ -46,6 +47,7 @@ class _AuthSheetState extends State<AuthSheet> {
   @override
   void dispose() {
     _nameController.dispose();
+    _usernameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _viewModel.dispose();
@@ -57,6 +59,7 @@ class _AuthSheetState extends State<AuthSheet> {
       email: _emailController.text,
       password: _passwordController.text,
       displayName: _nameController.text,
+      username: _usernameController.text,
     );
     if (success && mounted) {
       Navigator.of(context).pop(true);
@@ -130,6 +133,15 @@ class _AuthSheetState extends State<AuthSheet> {
                       decoration: const InputDecoration(
                         labelText: 'Display name',
                         hintText: 'Alex Kim',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _usernameController,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Username (optional, unique)',
+                        hintText: 'alex_kim',
                       ),
                     ),
                     const SizedBox(height: 12),

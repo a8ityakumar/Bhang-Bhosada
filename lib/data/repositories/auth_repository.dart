@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/utils/username_validator.dart';
 import '../services/supabase_service.dart';
 
 /// Repository encapsulating authentication state and sign-in actions.
@@ -29,19 +30,38 @@ class AuthRepository {
 
   /// Creates a new account with [email], [password], and optional profile fields.
   ///
-  /// Returns `true` if a session was established immediately, or `false` if
-  /// email confirmation is required by the Supabase project.
+  /// Enforces permanent username uniqueness before registration when [username]
+  /// is supplied. Returns `true` if a session was established immediately, or
+  /// `false` if email confirmation is required by the Supabase project.
   Future<bool> signUpWithEmail({
     required String email,
     required String password,
     String? displayName,
     String? campusTag,
+    String? username,
   }) async {
+    final normalizedHandle = UsernameValidator.normalize(username);
+    if (normalizedHandle.isNotEmpty) {
+      final formatError = UsernameValidator.validate(normalizedHandle);
+      if (formatError != null) {
+        throw AuthException(formatError);
+      }
+      final available = await _service.isUsernameAvailable(
+        username: normalizedHandle,
+      );
+      if (!available) {
+        throw AuthException(
+          'Username @$normalizedHandle has already been used and cannot be created again.',
+        );
+      }
+    }
+
     final response = await _service.signUpWithEmail(
       email: email,
       password: password,
       displayName: displayName,
       campusTag: campusTag,
+      username: normalizedHandle.isEmpty ? null : normalizedHandle,
     );
     return response.session != null;
   }

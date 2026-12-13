@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/supabase_config.dart';
+import '../../core/utils/username_validator.dart';
 
 /// Stateless wrapper around the [SupabaseClient] for database, auth, and storage.
 class SupabaseService {
@@ -82,18 +83,22 @@ class SupabaseService {
     );
   }
 
-  /// Registers a new account with [email], [password], and optional [displayName] and [campusTag].
+  /// Registers a new account with [email], [password], and optional [displayName],
+  /// [campusTag], and unique [username].
   Future<AuthResponse> signUpWithEmail({
     required String email,
     required String password,
     String? displayName,
     String? campusTag,
+    String? username,
   }) {
+    final normalizedHandle = UsernameValidator.normalize(username);
     final metadata = <String, dynamic>{
       if (displayName != null && displayName.trim().isNotEmpty)
         'full_name': displayName.trim(),
       if (campusTag != null && campusTag.trim().isNotEmpty)
         'campus_tag': campusTag.trim(),
+      if (normalizedHandle.isNotEmpty) 'username': normalizedHandle,
     };
     return _client.auth.signUp(
       email: email,
@@ -101,6 +106,25 @@ class SupabaseService {
       data: metadata.isEmpty ? null : metadata,
       emailRedirectTo: kIsWeb ? null : SupabaseConfig.redirectUri,
     );
+  }
+
+  /// Checks whether [username] has never been used (past or present) by another user.
+  Future<bool> isUsernameAvailable({
+    required String username,
+    String? viewerId,
+  }) async {
+    final normalized = UsernameValidator.normalize(username);
+    if (UsernameValidator.validate(normalized, required: true) != null) {
+      return false;
+    }
+    final result = await _client.rpc(
+      'is_username_available',
+      params: <String, dynamic>{
+        'candidate': normalized,
+        if (viewerId != null) 'viewer_id': viewerId,
+      },
+    );
+    return result == true;
   }
 
   /// Starts OAuth sign-in with Google via the system browser, prompting account selection.
@@ -193,14 +217,13 @@ class SupabaseService {
     String? username,
     String? avatarUrl,
   }) {
+    final normalizedHandle = UsernameValidator.normalize(username);
     final payload = <String, dynamic>{
       'id': userId,
       'display_name': displayName.trim(),
       'campus_tag': campusTag.trim(),
       'bio': bio.trim(),
-      'username': (username == null || username.trim().isEmpty)
-          ? null
-          : username.trim().toLowerCase(),
+      'username': normalizedHandle.isEmpty ? null : normalizedHandle,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     };
     if (statusNote != null) {

@@ -16,6 +16,17 @@ class ProfileRepository {
 
   final SupabaseService _service;
 
+  /// Checks whether [username] has never been used by another account.
+  Future<bool> isUsernameAvailable({
+    required String username,
+    String? userId,
+  }) {
+    return _service.isUsernameAvailable(
+      username: username,
+      viewerId: userId,
+    );
+  }
+
   /// Loads the profile for [userId], or `null` if not yet created.
   Future<AppProfile?> getProfile(String userId) async {
     final json = await _service.fetchProfile(userId);

@@ -34,6 +34,7 @@ class _FakeAuthRepository implements AuthRepository {
     required String password,
     String? displayName,
     String? campusTag,
+    String? username,
   }) async =>
       true;
 }
@@ -61,7 +62,7 @@ void main() {
       );
 
       expect(find.text('OpenCampus'), findsOneWidget);
-      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text('Continue with Google'), findsNothing);
       expect(find.text('Full name'), findsNothing);
 
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
@@ -73,6 +74,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Full name'), findsOneWidget);
+      expect(find.text('Username (optional, unique)'), findsOneWidget);
       expect(find.text('College or community (optional)'), findsOneWidget);
 
       final submitButton = find.widgetWithText(FilledButton, 'Create Account');

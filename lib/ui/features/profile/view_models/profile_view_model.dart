@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/utils/username_validator.dart';
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
@@ -173,12 +174,34 @@ class ProfileViewModel extends ChangeNotifier {
     final user = _authRepository.currentUser;
     if (user == null) return false;
 
+    final normalizedHandle = UsernameValidator.normalize(username);
+    if (normalizedHandle.isNotEmpty) {
+      final formatError = UsernameValidator.validate(normalizedHandle);
+      if (formatError != null) {
+        _errorMessage = formatError;
+        notifyListeners();
+        return false;
+      }
+    }
+
     _isSaving = true;
     _errorMessage = null;
     _successMessage = null;
     notifyListeners();
 
     try {
+      if (normalizedHandle.isNotEmpty) {
+        final available = await _profileRepository.isUsernameAvailable(
+          username: normalizedHandle,
+          userId: user.id,
+        );
+        if (!available) {
+          _errorMessage =
+              'Username @$normalizedHandle has already been used and cannot be created again.';
+          return false;
+        }
+      }
+
       _profile = await _profileRepository.saveProfile(
         userId: user.id,
         displayName: displayName,
@@ -186,7 +209,7 @@ class ProfileViewModel extends ChangeNotifier {
         bio: bio,
         statusNote: statusNote,
         websiteUrl: websiteUrl,
-        username: username,
+        username: normalizedHandle,
         avatarBytes: _pendingAvatarBytes,
         avatarFileName: _pendingAvatarFileName,
       );
@@ -195,7 +218,16 @@ class ProfileViewModel extends ChangeNotifier {
       _successMessage = 'Profile saved.';
       return true;
     } on PostgrestException catch (error) {
-      _errorMessage = error.message;
+      final msg = error.message.toLowerCase();
+      if (error.code == '23505' ||
+          msg.contains('already been used') ||
+          msg.contains('duplicate') ||
+          msg.contains('unique')) {
+        _errorMessage =
+            'That username has already been used and cannot be created again.';
+      } else {
+        _errorMessage = error.message;
+      }
       return false;
     } on StorageException catch (error) {
       _errorMessage = error.message;

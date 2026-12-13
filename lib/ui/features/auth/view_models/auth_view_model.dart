@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/utils/username_validator.dart';
 import '../../../../data/repositories/auth_repository.dart';
 
 /// ViewModel managing email and Google sign-in interactions.
@@ -46,12 +47,23 @@ class AuthViewModel extends ChangeNotifier {
     required String password,
     String? displayName,
     String? campusTag,
+    String? username,
   }) async {
     final trimmedEmail = email.trim();
     if (trimmedEmail.isEmpty || password.length < 6) {
       _errorMessage = 'Enter a valid email and a password of 6+ characters.';
       notifyListeners();
       return false;
+    }
+
+    final normalizedHandle = UsernameValidator.normalize(username);
+    if (_isSignUpMode && normalizedHandle.isNotEmpty) {
+      final usernameError = UsernameValidator.validate(normalizedHandle);
+      if (usernameError != null) {
+        _errorMessage = usernameError;
+        notifyListeners();
+        return false;
+      }
     }
 
     _isSubmitting = true;
@@ -66,6 +78,7 @@ class AuthViewModel extends ChangeNotifier {
           password: password,
           displayName: displayName,
           campusTag: campusTag,
+          username: normalizedHandle.isEmpty ? null : normalizedHandle,
         );
         if (!hasSession) {
           _infoMessage =
@@ -125,6 +138,12 @@ class AuthViewModel extends ChangeNotifier {
     }
     if (code == 'email_not_confirmed' || msg.contains('email not confirmed')) {
       return 'Please confirm your email via the link sent to your inbox, or turn off "Confirm email" in Supabase Auth settings.';
+    }
+    if (msg.contains('already been used') ||
+        msg.contains('database error saving new user') ||
+        msg.contains('duplicate') ||
+        msg.contains('unique')) {
+      return 'That username has already been used and cannot be created again.';
     }
     return error.message;
   }
