@@ -392,13 +392,10 @@ class _FeaturePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-      ),
+    return LiquidGlassSurface(
+      borderRadius: 999,
+      blurSigma: 18,
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

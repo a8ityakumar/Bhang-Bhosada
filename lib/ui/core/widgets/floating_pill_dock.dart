@@ -51,10 +51,7 @@ class FloatingPillDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final pillTint = isDark ? const Color(0xFF101014) : Colors.white;
-    final pillBorder = isDark
-        ? Colors.white.withValues(alpha: 0.16)
-        : Colors.black.withValues(alpha: 0.08);
+    final pillTint = isDark ? const Color(0xFF15161D) : Colors.white;
 
     return SafeArea(
       top: false,
@@ -63,9 +60,8 @@ class FloatingPillDock extends StatelessWidget {
         child: Center(
           child: LiquidGlassSurface(
             borderRadius: 999,
-            blurSigma: 26,
+            blurSigma: 32,
             tintColor: pillTint,
-            borderColor: pillBorder,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -106,11 +102,6 @@ class _DockIconButton extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final activeColor = theme.colorScheme.onSurface;
     final inactiveColor = theme.colorScheme.onSurfaceVariant;
-    final activeHalo = selected
-        ? (isDark
-            ? Colors.white.withValues(alpha: 0.10)
-            : Colors.black.withValues(alpha: 0.06))
-        : Colors.transparent;
 
     return Semantics(
       button: true,
@@ -123,13 +114,35 @@ class _DockIconButton extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(24),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
+            duration: const Duration(milliseconds: 240),
             curve: Curves.easeOutCubic,
-            width: 52,
+            width: 54,
             height: 48,
             decoration: BoxDecoration(
-              color: activeHalo,
               borderRadius: BorderRadius.circular(24),
+              gradient: selected
+                  ? LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: isDark
+                          ? <Color>[
+                              Colors.white.withValues(alpha: 0.20),
+                              Colors.white.withValues(alpha: 0.08),
+                            ]
+                          : <Color>[
+                              Colors.black.withValues(alpha: 0.09),
+                              Colors.black.withValues(alpha: 0.04),
+                            ],
+                    )
+                  : null,
+              border: selected
+                  ? Border.all(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.24)
+                          : Colors.black.withValues(alpha: 0.10),
+                      width: 0.9,
+                    )
+                  : null,
             ),
             child: Center(
               child: AnimatedScale(
@@ -166,17 +179,37 @@ class _DockCreateButton extends StatelessWidget {
       button: true,
       excludeSemantics: true,
       label: 'Create post or upload',
-      child: Material(
-        color: bg,
-        shape: const CircleBorder(),
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const CircleBorder(),
-          child: SizedBox(
-            width: 48,
-            height: 48,
-            child: Center(
-              child: Icon(Icons.add_rounded, size: 26, color: fg),
+      child: Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: <BoxShadow>[
+            BoxShadow(
+              color: (isDark ? Colors.white : Colors.black)
+                  .withValues(alpha: isDark ? 0.18 : 0.16),
+              blurRadius: 12,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Material(
+          color: bg,
+          shape: CircleBorder(
+            side: BorderSide(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.85)
+                  : Colors.white.withValues(alpha: 0.28),
+              width: 1.0,
+            ),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Center(
+                child: Icon(Icons.add_rounded, size: 26, color: fg),
+              ),
             ),
           ),
         ),

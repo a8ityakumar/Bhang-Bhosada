@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../../data/repositories/account_repository.dart';
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../../domain/models/saved_account.dart';
+import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/user_avatar.dart';
 import 'auth_sheet.dart';
@@ -36,13 +37,12 @@ class AccountSwitcherSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      showDragHandle: true,
-      backgroundColor: Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFF0A0A0D)
-          : null,
-      builder: (_) => AccountSwitcherSheet(
-        accountRepository: accountRepository,
-        authRepository: authRepository,
+      backgroundColor: Colors.transparent,
+      builder: (_) => LiquidGlassSheet(
+        child: AccountSwitcherSheet(
+          accountRepository: accountRepository,
+          authRepository: authRepository,
+        ),
       ),
     );
     return changed ?? false;

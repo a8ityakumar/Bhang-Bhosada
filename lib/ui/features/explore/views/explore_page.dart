@@ -9,6 +9,7 @@ import '../../../../domain/models/post.dart';
 import '../../../core/utils/count_formatter.dart';
 import '../../../../core/utils/media_url_helper.dart';
 import '../../../core/utils/post_actions_helper.dart';
+import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/underline_tab_bar.dart';
 import '../../../core/widgets/user_avatar.dart';
@@ -285,8 +286,6 @@ class _ExplorePageState extends State<ExplorePage> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final searchFill =
-        isDark ? const Color(0xFF232327) : const Color(0xFFE9ECF3);
 
     return ListenableBuilder(
       listenable: widget.viewModel,
@@ -306,57 +305,59 @@ class _ExplorePageState extends State<ExplorePage> {
                 child: Column(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(6, 6, 16, 6),
+                      padding: const EdgeInsets.fromLTRB(8, 6, 16, 6),
                       child: Row(
                         children: [
-                          IconButton(
+                          LiquidGlassCircleButton(
                             tooltip: 'Back to Home',
+                            icon: Icons.arrow_back_ios_new_rounded,
                             onPressed: _handleBackTap,
-                            icon: const Icon(
-                              Icons.arrow_back_ios_new_rounded,
-                              size: 20,
-                            ),
                           ),
+                          const SizedBox(width: 6),
                           Expanded(
-                            child: Container(
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: searchFill,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: TextField(
-                                controller: _searchController,
-                                onChanged: widget.viewModel.setSearchQuery,
-                                textInputAction: TextInputAction.search,
-                                style: theme.textTheme.bodyMedium,
-                                decoration: InputDecoration(
-                                  hintText: 'Search',
-                                  filled: false,
-                                  isDense: true,
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    vertical: 13,
+                            child: LiquidGlassSurface(
+                              borderRadius: 999,
+                              blurSigma: 26,
+                              tintColor: isDark
+                                  ? const Color(0xFF1D1E26)
+                                  : Colors.white,
+                              child: SizedBox(
+                                height: 48,
+                                child: TextField(
+                                  controller: _searchController,
+                                  onChanged: widget.viewModel.setSearchQuery,
+                                  textInputAction: TextInputAction.search,
+                                  style: theme.textTheme.bodyMedium,
+                                  decoration: InputDecoration(
+                                    hintText: 'Search',
+                                    filled: false,
+                                    isDense: true,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      vertical: 13,
+                                    ),
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    prefixIcon: Icon(
+                                      Icons.search_rounded,
+                                      size: 20,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                    suffixIcon: query.isNotEmpty
+                                        ? IconButton(
+                                            tooltip: 'Clear search',
+                                            onPressed: () {
+                                              _searchController.clear();
+                                              widget.viewModel
+                                                  .setSearchQuery('');
+                                            },
+                                            icon: const Icon(
+                                              Icons.close_rounded,
+                                              size: 18,
+                                            ),
+                                          )
+                                        : null,
                                   ),
-                                  border: InputBorder.none,
-                                  enabledBorder: InputBorder.none,
-                                  focusedBorder: InputBorder.none,
-                                  prefixIcon: Icon(
-                                    Icons.search_rounded,
-                                    size: 20,
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                  suffixIcon: query.isNotEmpty
-                                      ? IconButton(
-                                          tooltip: 'Clear search',
-                                          onPressed: () {
-                                            _searchController.clear();
-                                            widget.viewModel.setSearchQuery('');
-                                          },
-                                          icon: const Icon(
-                                            Icons.close_rounded,
-                                            size: 18,
-                                          ),
-                                        )
-                                      : null,
                                 ),
                               ),
                             ),
@@ -1049,14 +1050,35 @@ class _AccountResultRow extends StatelessWidget {
             if (!isMe) ...[
               const SizedBox(width: 10),
               isFollowing
-                  ? OutlinedButton(
-                      onPressed: onToggleFollow,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        shape: const StadiumBorder(),
+                  ? Semantics(
+                      button: true,
+                      excludeSemantics: true,
+                      label: 'Following ${profile.primaryLabel}',
+                      child: LiquidGlassSurface(
+                        borderRadius: 999,
+                        blurSigma: 20,
+                        onTap: onToggleFollow,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: 48,
+                            minWidth: 48,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            child: Center(
+                              child: Text(
+                                'Following',
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                      child: const Text('Following'),
                     )
                   : FilledButton(
                       onPressed: onToggleFollow,
@@ -1088,21 +1110,10 @@ class _CollegeFilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return ChoiceChip(
-      label: Text(label),
+    return LiquidPillChip(
+      label: label,
       selected: selected,
-      onSelected: (_) => onTap(),
-      selectedColor: scheme.primary,
-      labelStyle: theme.textTheme.labelMedium?.copyWith(
-        fontWeight: FontWeight.w700,
-        color: selected ? scheme.onPrimary : scheme.onSurface,
-      ),
-      backgroundColor: scheme.surfaceContainerHigh,
-      side: BorderSide(color: scheme.outlineVariant),
-      shape: const StadiumBorder(),
-      showCheckmark: false,
+      onTap: onTap,
     );
   }
 }

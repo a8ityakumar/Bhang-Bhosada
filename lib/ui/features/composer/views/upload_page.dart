@@ -5,6 +5,7 @@ import '../../../../data/repositories/feed_repository.dart';
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/widgets/file_attachment_card.dart';
+import '../../../core/widgets/liquid_glass.dart';
 import '../../auth/views/auth_sheet.dart';
 import '../view_models/composer_view_model.dart';
 
@@ -102,50 +103,46 @@ class _UploadPageState extends State<UploadPage> {
                   ),
                   const SizedBox(height: 16),
                   if (attachment == null)
-                    Card(
-                      child: InkWell(
-                        onTap: _viewModel.isUploading
-                            ? null
-                            : _viewModel.pickAnyFile,
-                        borderRadius: BorderRadius.circular(18),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 28,
+                    LiquidGlassSurface(
+                      borderRadius: 20,
+                      blurSigma: 24,
+                      onTap: _viewModel.isUploading
+                          ? null
+                          : _viewModel.pickAnyFile,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 28,
+                      ),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surfaceContainerHighest,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.cloud_upload_outlined,
+                              size: 28,
+                            ),
                           ),
-                          child: Column(
-                            children: [
-                              Container(
-                                width: 56,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  color: theme
-                                      .colorScheme.surfaceContainerHighest,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.cloud_upload_outlined,
-                                  size: 28,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'Tap to pick any file',
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Images, videos, PDFs, docs, audio, or archives',
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
+                          const SizedBox(height: 12),
+                          Text(
+                            'Tap to pick any file',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Images, videos, PDFs, docs, audio, or archives',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
                     )
                   else if (attachment.mediaKind == MediaKind.image &&

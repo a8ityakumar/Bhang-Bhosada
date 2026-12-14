@@ -5,6 +5,7 @@ import 'package:video_player/video_player.dart';
 import '../../../core/utils/media_url_helper.dart';
 import '../../../data/services/supabase_service.dart';
 import '../../../domain/models/post.dart';
+import 'liquid_glass.dart';
 
 /// Callback resolving a Backblaze B2 playback URL for [storagePath].
 typedef VideoPlayUrlResolver = Future<String> Function({
@@ -223,14 +224,18 @@ class _VideoPlayerDialogState extends State<VideoPlayerDialog> {
     final duration = initialized ? controller.value.duration : Duration.zero;
 
     return Dialog(
-      backgroundColor: const Color(0xFF0A0A0D),
+      backgroundColor: Colors.transparent,
+      elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 540, maxHeight: 620),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+        child: LiquidGlassSurface(
+          borderRadius: 22,
+          blurSigma: 28,
+          tintColor: const Color(0xFF0E0F14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 8, 8),
               child: Row(
@@ -393,7 +398,8 @@ class _VideoPlayerDialogState extends State<VideoPlayerDialog> {
               )
             else
               const SizedBox(height: 12),
-          ],
+            ],
+          ),
         ),
       ),
     );

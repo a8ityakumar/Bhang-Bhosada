@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -87,15 +89,6 @@ class ProfileBannerHeader extends StatelessWidget {
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final hasBanner = (profile.bannerUrl ?? '').trim().isNotEmpty;
-    final editPillFill =
-        isDark ? const Color(0xFF2D2D36) : const Color(0xFFEEF1F7);
-    final editPillBorder = isDark
-        ? Colors.white.withValues(alpha: 0.28)
-        : const Color(0xFFC5CDDD);
-    final pillFill =
-        isDark ? const Color(0xFF232328) : const Color(0xFFE7EAF2);
-    final pillBorder =
-        isDark ? const Color(0xFF34343B) : const Color(0xFFD0D5E2);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -149,52 +142,69 @@ class ProfileBannerHeader extends StatelessWidget {
                           Positioned(
                             top: 10,
                             right: 16,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xBA18181D),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: Colors.white.withValues(
-                                    alpha: 0.16,
-                                  ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: BackdropFilter(
+                                filter: ImageFilter.blur(
+                                  sigmaX: 16,
+                                  sigmaY: 16,
                                 ),
-                              ),
-                              child: bannerBusy
-                                  ? const SizedBox(
-                                      width: 14,
-                                      height: 14,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 1.8,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(
-                                          Icons.photo_library_outlined,
-                                          size: 15,
-                                          color: Colors.white,
-                                        ),
-                                        const SizedBox(width: 5),
-                                        Text(
-                                          isOwnProfile
-                                              ? (hasBanner
-                                                  ? 'Banner'
-                                                  : 'Add banner')
-                                              : '1',
-                                          style: theme.textTheme.labelSmall
-                                              ?.copyWith(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: <Color>[
+                                        const Color(0xFF1F2028)
+                                            .withValues(alpha: 0.64),
+                                        Colors.black.withValues(alpha: 0.72),
                                       ],
                                     ),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.28,
+                                      ),
+                                    ),
+                                  ),
+                                  child: bannerBusy
+                                      ? const SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 1.8,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.photo_library_outlined,
+                                              size: 15,
+                                              color: Colors.white,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              isOwnProfile
+                                                  ? (hasBanner
+                                                      ? 'Banner'
+                                                      : 'Add banner')
+                                                  : '1',
+                                              style: theme.textTheme.labelSmall
+                                                  ?.copyWith(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                ),
+                              ),
                             ),
                           ),
                       ],
@@ -339,41 +349,81 @@ class ProfileBannerHeader extends StatelessWidget {
                 children: [
                   Expanded(
                     child: isOwnProfile
-                        ? OutlinedButton.icon(
-                            onPressed: onPrimaryAction,
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(48, 48),
-                              backgroundColor: editPillFill,
-                              foregroundColor:
-                                  isDark ? Colors.white : scheme.onSurface,
-                              side: BorderSide(
-                                color: editPillBorder,
-                                width: 1.2,
-                              ),
-                              shape: const StadiumBorder(),
-                              textStyle: theme.textTheme.labelLarge?.copyWith(
-                                fontWeight: FontWeight.w700,
+                        ? Semantics(
+                            button: true,
+                            excludeSemantics: true,
+                            label: 'Edit',
+                            child: LiquidGlassSurface(
+                              borderRadius: 999,
+                              blurSigma: 24,
+                              tintColor: isDark
+                                  ? const Color(0xFF232530)
+                                  : Colors.white,
+                              onTap: onPrimaryAction,
+                              child: SizedBox(
+                                height: 48,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.edit_outlined,
+                                      size: 17,
+                                      color: isDark
+                                          ? Colors.white
+                                          : scheme.onSurface,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Edit',
+                                      style:
+                                          theme.textTheme.labelLarge?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        color: isDark
+                                            ? Colors.white
+                                            : scheme.onSurface,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                            icon: const Icon(Icons.edit_outlined, size: 17),
-                            label: const Text('Edit'),
                           )
                         : isFollowing
-                            ? OutlinedButton.icon(
-                                onPressed: followBusy ? null : onPrimaryAction,
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(48, 48),
-                                  backgroundColor: pillFill,
-                                  foregroundColor: scheme.onSurface,
-                                  side: BorderSide(color: pillBorder),
-                                  shape: const StadiumBorder(),
-                                  textStyle:
-                                      theme.textTheme.labelLarge?.copyWith(
-                                    fontWeight: FontWeight.w700,
+                            ? Semantics(
+                                button: true,
+                                excludeSemantics: true,
+                                label: 'Following',
+                                child: LiquidGlassSurface(
+                                  borderRadius: 999,
+                                  blurSigma: 24,
+                                  tintColor: isDark
+                                      ? const Color(0xFF1F2028)
+                                      : Colors.white,
+                                  onTap: followBusy ? null : onPrimaryAction,
+                                  child: SizedBox(
+                                    height: 48,
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.check_rounded,
+                                          size: 18,
+                                          color: scheme.onSurface,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          'Following',
+                                          style: theme.textTheme.labelLarge
+                                              ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                            color: scheme.onSurface,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                                icon: const Icon(Icons.check_rounded, size: 18),
-                                label: const Text('Following'),
                               )
                             : FilledButton.icon(
                                 onPressed: followBusy ? null : onPrimaryAction,

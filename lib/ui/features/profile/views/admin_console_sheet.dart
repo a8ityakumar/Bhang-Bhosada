@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/app_profile.dart';
+import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/user_avatar.dart';
 
@@ -32,13 +33,12 @@ class AdminConsoleSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      showDragHandle: true,
-      backgroundColor: Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFF0A0A0D)
-          : null,
-      builder: (_) => AdminConsoleSheet(
-        profileRepository: profileRepository,
-        onAccessUpdated: onAccessUpdated,
+      backgroundColor: Colors.transparent,
+      builder: (_) => LiquidGlassSheet(
+        child: AdminConsoleSheet(
+          profileRepository: profileRepository,
+          onAccessUpdated: onAccessUpdated,
+        ),
       ),
     );
   }

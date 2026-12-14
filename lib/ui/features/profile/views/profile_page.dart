@@ -403,10 +403,10 @@ class _ProfilePageState extends State<ProfilePage> {
     final theme = Theme.of(context);
     final canPop = Navigator.of(context).canPop();
     final backButton = canPop
-        ? IconButton(
+        ? LiquidGlassCircleButton(
             tooltip: 'Back',
+            icon: Icons.arrow_back_ios_new_rounded,
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           )
         : null;
 
@@ -529,10 +529,10 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ),
             actions: [
-              IconButton(
+              LiquidGlassCircleButton(
                 tooltip: 'Account menu',
+                icon: Icons.more_vert_rounded,
                 onPressed: () => _openAccountMenu(profile),
-                icon: const Icon(Icons.more_vert_rounded),
               ),
             ],
           ),

@@ -1,9 +1,8 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../domain/models/media_kind.dart';
+import 'liquid_glass.dart';
 
 /// Liquid-glass attachment card for videos, audio, PDFs, notes, and any file.
 class FileAttachmentCard extends StatelessWidget {
@@ -71,10 +70,6 @@ class FileAttachmentCard extends StatelessWidget {
     if (mediaKind == MediaKind.video && trailing == null) {
       return _buildVideoBanner(theme, metaParts);
     }
-
-    final surfaceColor = theme.colorScheme.surfaceContainerLowest.withValues(
-      alpha: isDark ? 0.78 : 0.88,
-    );
 
     final cardContent = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -164,25 +159,13 @@ class FileAttachmentCard extends StatelessWidget {
       ),
     );
 
-    final material = ClipRRect(
-      borderRadius: BorderRadius.circular(15),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: Material(
-          color: surfaceColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(15),
-            side: BorderSide(color: theme.colorScheme.outlineVariant),
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(15),
-              child: cardContent,
-            ),
-          ),
-        ),
+    final card = LiquidGlassSurface(
+      borderRadius: 16,
+      blurSigma: 20,
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: cardContent,
       ),
     );
 
@@ -191,76 +174,73 @@ class FileAttachmentCard extends StatelessWidget {
         button: true,
         excludeSemantics: true,
         label: 'Open $fileName, ${metaParts.join(', ')}',
-        child: material,
+        child: card,
       );
     }
-    return material;
+    return card;
   }
 
   Widget _buildVideoBanner(ThemeData theme, List<String> metaParts) {
-    final isDark = theme.brightness == Brightness.dark;
-    final bannerBg = isDark ? const Color(0xFF0A0A0D) : const Color(0xFF111216);
-
     return Semantics(
       button: true,
       excludeSemantics: true,
       label: 'Play video $fileName, ${metaParts.join(', ')}',
-      child: Material(
-        color: bannerBg,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.16),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.24),
+      child: LiquidGlassSurface(
+        borderRadius: 18,
+        blurSigma: 24,
+        tintColor: const Color(0xFF101116),
+        onTap: onTap,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: <Color>[
+                    Colors.white.withValues(alpha: 0.24),
+                    Colors.white.withValues(alpha: 0.08),
+                  ],
+                ),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.34),
+                ),
+              ),
+              child: const Icon(
+                Icons.play_arrow_rounded,
+                color: Colors.white,
+                size: 28,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    fileName,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  child: const Icon(
-                    Icons.play_arrow_rounded,
-                    color: Colors.white,
-                    size: 28,
+                  const SizedBox(height: 4),
+                  Text(
+                    '${metaParts.join(' • ')} • Tap to play',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: Colors.white70,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        fileName,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${metaParts.join(' • ')} • Tap to play',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: Colors.white70,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );

@@ -329,10 +329,10 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
           extendBodyBehindAppBar: true,
           appBar: LiquidGlassAppBar(
             centerTitle: true,
-            leading: IconButton(
+            leading: LiquidGlassCircleButton(
               tooltip: 'Back',
+              icon: Icons.arrow_back_ios_new_rounded,
               onPressed: () => Navigator.of(context).maybePop(),
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
             ),
             title: Semantics(
               header: true,
@@ -358,14 +358,14 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
               ),
             ),
             actions: [
-              IconButton(
+              LiquidGlassCircleButton(
                 tooltip: 'Account menu',
+                icon: Icons.more_vert_rounded,
                 onPressed: () => _openProfileMenu(
                   profile,
                   isOwnProfile: isOwnProfile,
                   isFollowing: isFollowing,
                 ),
-                icon: const Icon(Icons.more_vert_rounded),
               ),
             ],
           ),

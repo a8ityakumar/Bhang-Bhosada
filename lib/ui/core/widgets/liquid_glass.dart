@@ -2,8 +2,9 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
-/// Pure OLED `#000000` black canvas in dark mode and airy alabaster backdrop
-/// in light mode for high-contrast [LiquidGlassSurface] elevation.
+/// Pure OLED `#000000` black canvas in dark mode (with a subtle upper glass
+/// catchlight wash) and airy alabaster backdrop in light mode for high-contrast
+/// Apple-style Liquid Glass refraction.
 class LiquidBackground extends StatelessWidget {
   /// Creates a [LiquidBackground].
   const LiquidBackground({super.key, required this.child});
@@ -19,7 +20,31 @@ class LiquidBackground extends StatelessWidget {
     if (isDark) {
       return ColoredBox(
         color: Colors.black,
-        child: child,
+        child: Stack(
+          children: [
+            Positioned(
+              top: -120,
+              left: -60,
+              right: -60,
+              child: IgnorePointer(
+                child: Container(
+                  height: 300,
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(0, -0.45),
+                      radius: 1.05,
+                      colors: <Color>[
+                        const Color(0xFF1D2434).withValues(alpha: 0.24),
+                        Colors.black.withValues(alpha: 0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            child,
+          ],
+        ),
       );
     }
 
@@ -40,7 +65,7 @@ class LiquidBackground extends StatelessWidget {
                   center: const Alignment(0, -0.35),
                   radius: 1.0,
                   colors: <Color>[
-                    Colors.white.withValues(alpha: 0.85),
+                    Colors.white.withValues(alpha: 0.92),
                     theme.scaffoldBackgroundColor.withValues(alpha: 0),
                   ],
                 ),
@@ -54,15 +79,82 @@ class LiquidBackground extends StatelessWidget {
   }
 }
 
-/// Smoked pure-black / frosted crystal container with backdrop blur, specular
-/// hairline rim, and crisp shadow separation.
+/// Paints Apple-inspired directional specular highlights around a rounded
+/// container so glass edges catch light cleanly on top-left and bottom-right.
+class _SpecularRimPainter extends CustomPainter {
+  const _SpecularRimPainter({
+    required this.borderRadius,
+    required this.isDark,
+    this.overrideColor,
+    this.strokeWidth = 1.1,
+  });
+
+  final double borderRadius;
+  final bool isDark;
+  final Color? overrideColor;
+  final double strokeWidth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = Offset.zero & size;
+    final clampedRadius = borderRadius.clamp(0.0, size.shortestSide / 2);
+    final rrect = RRect.fromRectAndRadius(
+      rect.deflate(strokeWidth / 2),
+      Radius.circular(clampedRadius),
+    );
+
+    final Paint paint;
+    if (overrideColor != null) {
+      paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..color = overrideColor!;
+    } else {
+      final colors = isDark
+          ? <Color>[
+              Colors.white.withValues(alpha: 0.36),
+              Colors.white.withValues(alpha: 0.08),
+              Colors.white.withValues(alpha: 0.20),
+            ]
+          : <Color>[
+              Colors.white.withValues(alpha: 0.98),
+              Colors.white.withValues(alpha: 0.42),
+              const Color(0xFFCFD8EA).withValues(alpha: 0.78),
+            ];
+
+      paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          stops: const <double>[0.0, 0.48, 1.0],
+          colors: colors,
+        ).createShader(rect);
+    }
+
+    canvas.drawRRect(rrect, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SpecularRimPainter oldDelegate) {
+    return oldDelegate.borderRadius != borderRadius ||
+        oldDelegate.isDark != isDark ||
+        oldDelegate.overrideColor != overrideColor ||
+        oldDelegate.strokeWidth != strokeWidth;
+  }
+}
+
+/// Apple-style translucent Liquid Glass container with backdrop blur,
+/// top specular sheen, and directional hairline rim catchlights.
 class LiquidGlassSurface extends StatelessWidget {
   /// Creates a [LiquidGlassSurface].
   const LiquidGlassSurface({
     super.key,
     required this.child,
     this.borderRadius = 24,
-    this.blurSigma = 20,
+    this.blurSigma = 26,
     this.padding,
     this.onTap,
     this.tintColor,
@@ -97,20 +189,16 @@ class LiquidGlassSurface extends StatelessWidget {
     final radius = BorderRadius.circular(borderRadius);
 
     final topColor = tintColor != null
-        ? tintColor!.withValues(alpha: isDark ? 0.92 : 0.90)
+        ? tintColor!.withValues(alpha: isDark ? 0.68 : 0.78)
         : (isDark
-            ? const Color(0xFF0D0D10).withValues(alpha: 0.94)
-            : Colors.white.withValues(alpha: 0.92));
+            ? const Color(0xFF1A1B22).withValues(alpha: 0.64)
+            : Colors.white.withValues(alpha: 0.78));
     final bottomColor = tintColor != null
-        ? tintColor!.withValues(alpha: isDark ? 0.96 : 0.82)
+        ? tintColor!.withValues(alpha: isDark ? 0.80 : 0.64)
         : (isDark
-            ? const Color(0xFF060608).withValues(alpha: 0.98)
-            : const Color(0xFFF8F9FC).withValues(alpha: 0.84));
-    final rimColor = borderColor ??
-        (isDark
-            ? Colors.white.withValues(alpha: 0.12)
-            : Colors.white.withValues(alpha: 0.96));
-    final shadowColor = Colors.black.withValues(alpha: isDark ? 0.80 : 0.06);
+            ? const Color(0xFF0A0A0E).withValues(alpha: 0.78)
+            : const Color(0xFFF3F6FC).withValues(alpha: 0.62));
+    final shadowColor = Colors.black.withValues(alpha: isDark ? 0.68 : 0.08);
 
     final inner =
         padding != null ? Padding(padding: padding!, child: child) : child;
@@ -121,8 +209,8 @@ class LiquidGlassSurface extends StatelessWidget {
         boxShadow: <BoxShadow>[
           BoxShadow(
             color: shadowColor,
-            blurRadius: isDark ? 24 : 22,
-            offset: const Offset(0, 8),
+            blurRadius: isDark ? 28 : 24,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
@@ -130,28 +218,58 @@ class LiquidGlassSurface extends StatelessWidget {
         borderRadius: radius,
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: <Color>[topColor, bottomColor],
-              ),
-              border: Border.all(
-                color: rimColor,
-                width: 1.0,
-              ),
+          child: CustomPaint(
+            foregroundPainter: _SpecularRimPainter(
+              borderRadius: borderRadius,
+              isDark: isDark,
+              overrideColor: borderColor,
             ),
-            child: Material(
-              color: Colors.transparent,
-              child: onTap != null
-                  ? InkWell(
-                      onTap: onTap,
-                      borderRadius: radius,
-                      child: inner,
-                    )
-                  : inner,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: <Color>[topColor, bottomColor],
+                ),
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: 26,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(borderRadius),
+                          ),
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: <Color>[
+                              Colors.white.withValues(alpha: isDark ? 0.12 : 0.45),
+                              Colors.white.withValues(alpha: 0),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Material(
+                    color: Colors.transparent,
+                    child: onTap != null
+                        ? InkWell(
+                            onTap: onTap,
+                            borderRadius: radius,
+                            child: inner,
+                          )
+                        : inner,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -160,7 +278,74 @@ class LiquidGlassSurface extends StatelessWidget {
   }
 }
 
-/// Interactive liquid-glass pill chip with animated selection highlight.
+/// Circular `48x48` Apple Liquid Glass icon button for back, menu, and
+/// floating chrome controls.
+class LiquidGlassCircleButton extends StatelessWidget {
+  /// Creates a [LiquidGlassCircleButton].
+  const LiquidGlassCircleButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.iconSize = 20,
+    this.iconColor,
+    this.size = 44,
+  });
+
+  /// Icon displayed inside the glass circle.
+  final IconData icon;
+
+  /// Tooltip and semantic button label.
+  final String tooltip;
+
+  /// Tap callback; disables interactions when `null`.
+  final VoidCallback? onPressed;
+
+  /// Icon glyph size.
+  final double iconSize;
+
+  /// Optional icon tint override.
+  final Color? iconColor;
+
+  /// Visual circle diameter (minimum tap target stays >= 48dp via Semantics/padding).
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final fg = iconColor ?? theme.colorScheme.onSurface;
+
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        excludeSemantics: true,
+        label: tooltip,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: LiquidGlassSurface(
+              borderRadius: 999,
+              blurSigma: 24,
+              tintColor: isDark ? const Color(0xFF181920) : Colors.white,
+              onTap: onPressed,
+              child: SizedBox(
+                width: size,
+                height: size,
+                child: Icon(icon, size: iconSize, color: fg),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Interactive Apple-style liquid-glass pill chip with frosted backdrop blur
+/// and spring selection highlight.
 class LiquidPillChip extends StatelessWidget {
   /// Creates a [LiquidPillChip].
   const LiquidPillChip({
@@ -187,60 +372,90 @@ class LiquidPillChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final bg = selected
-        ? theme.colorScheme.primary
-        : (isDark
-            ? const Color(0xFF0A0A0D)
-            : Colors.white.withValues(alpha: 0.88));
     final fg = selected
         ? theme.colorScheme.onPrimary
         : theme.colorScheme.onSurface;
-    final border = selected
-        ? theme.colorScheme.primary
-        : (isDark
-            ? Colors.white.withValues(alpha: 0.14)
-            : theme.colorScheme.outlineVariant);
 
     return Semantics(
       button: true,
       selected: selected,
       excludeSemantics: true,
       label: label,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
+      child: AnimatedScale(
+        scale: selected ? 1.02 : 1.0,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        child: ClipRRect(
           borderRadius: BorderRadius.circular(999),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: border),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, size: 16, color: fg),
-                  const SizedBox(width: 6),
-                ],
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: fg,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: CustomPaint(
+              foregroundPainter: _SpecularRimPainter(
+                borderRadius: 999,
+                isDark: isDark,
+                overrideColor: selected ? theme.colorScheme.primary : null,
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: onTap,
+                  borderRadius: BorderRadius.circular(999),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    constraints:
+                        const BoxConstraints(minHeight: 48, minWidth: 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 15,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(999),
+                      gradient: selected
+                          ? null
+                          : LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: isDark
+                                  ? <Color>[
+                                      const Color(0xFF1C1D24)
+                                          .withValues(alpha: 0.65),
+                                      const Color(0xFF0D0D12)
+                                          .withValues(alpha: 0.78),
+                                    ]
+                                  : <Color>[
+                                      Colors.white.withValues(alpha: 0.80),
+                                      const Color(0xFFF2F5FC)
+                                          .withValues(alpha: 0.64),
+                                    ],
+                            ),
+                      color: selected ? theme.colorScheme.primary : null,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (icon != null) ...[
+                          Icon(icon, size: 16, color: fg),
+                          const SizedBox(width: 6),
+                        ],
+                        Flexible(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: fg,
+                              fontWeight:
+                                  selected ? FontWeight.w700 : FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -249,7 +464,8 @@ class LiquidPillChip extends StatelessWidget {
   }
 }
 
-/// Frosted glass top app bar tuned for pure pitch-black `#000000` OLED dark mode.
+/// Frosted Apple Liquid Glass top app bar tuned for pure pitch-black `#000000`
+/// OLED dark mode and luminous airy light mode.
 class LiquidGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// Creates a [LiquidGlassAppBar].
   const LiquidGlassAppBar({
@@ -282,16 +498,27 @@ class LiquidGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
 
     return ClipRect(
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+        filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
         child: Container(
           decoration: BoxDecoration(
-            color: (isDark ? Colors.black : theme.scaffoldBackgroundColor)
-                .withValues(alpha: isDark ? 0.90 : 0.84),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: isDark
+                  ? <Color>[
+                      const Color(0xFF14151A).withValues(alpha: 0.72),
+                      Colors.black.withValues(alpha: 0.64),
+                    ]
+                  : <Color>[
+                      Colors.white.withValues(alpha: 0.84),
+                      theme.scaffoldBackgroundColor.withValues(alpha: 0.72),
+                    ],
+            ),
             border: Border(
               bottom: BorderSide(
                 color: isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : Colors.black.withValues(alpha: 0.06),
+                    ? Colors.white.withValues(alpha: 0.14)
+                    : Colors.white.withValues(alpha: 0.88),
                 width: 0.8,
               ),
             ),
@@ -301,7 +528,7 @@ class LiquidGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
             child: SizedBox(
               height: 62,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: centerTitle
                     ? Stack(
                         alignment: Alignment.center,
@@ -337,6 +564,82 @@ class LiquidGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                       ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Frosted Apple Liquid Glass wrapper for modal bottom sheets.
+class LiquidGlassSheet extends StatelessWidget {
+  /// Creates a [LiquidGlassSheet].
+  const LiquidGlassSheet({
+    super.key,
+    required this.child,
+    this.showDragHandle = true,
+  });
+
+  /// Sheet body widget.
+  final Widget child;
+
+  /// Whether to render the centered frosted drag pill at the top.
+  final bool showDragHandle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    const radius = BorderRadius.vertical(top: Radius.circular(28));
+
+    return ClipRRect(
+      borderRadius: radius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: isDark
+                  ? <Color>[
+                      const Color(0xFF181920).withValues(alpha: 0.84),
+                      const Color(0xFF09090D).withValues(alpha: 0.92),
+                    ]
+                  : <Color>[
+                      Colors.white.withValues(alpha: 0.92),
+                      const Color(0xFFF3F6FC).withValues(alpha: 0.84),
+                    ],
+            ),
+            border: Border(
+              top: BorderSide(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.24)
+                    : Colors.white.withValues(alpha: 0.98),
+                width: 1.0,
+              ),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showDragHandle) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.28)
+                        : Colors.black.withValues(alpha: 0.20),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+                const SizedBox(height: 6),
+              ],
+              Flexible(child: child),
+            ],
           ),
         ),
       ),
