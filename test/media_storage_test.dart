@@ -663,6 +663,23 @@ void main() {
 
       await repo.deletePost(pdfPost);
       expect(service.deletedSupabasePaths, hasLength(1));
+
+      final rejectingRepo = FeedRepository(
+        supabaseService: service,
+        mediaProcessingService: _FakeMediaProcessingService(
+          durationSeconds: 75,
+          compressedSizeBytes: 2048,
+        ),
+      );
+      await expectLater(
+        rejectingRepo.createPost(
+          caption: 'Too long',
+          fileBytes: Uint8List.fromList(<int>[1, 2, 3]),
+          fileName: 'long.mp4',
+          explicitMimeType: 'video/mp4',
+        ),
+        throwsA(isA<MediaValidationException>()),
+      );
     });
 
     test('ProfileRepository uploads avatar and banner via ImageKit', () async {
