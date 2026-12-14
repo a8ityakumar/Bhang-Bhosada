@@ -244,7 +244,14 @@ void main() {
       );
       expect(find.text('Add banner'), findsOneWidget);
       expect(
-        tester.getRect(find.bySemanticsLabel('Add profile banner')).width,
+        tester
+            .getRect(
+              find.ancestor(
+                of: find.text('Add banner'),
+                matching: find.byType(InkWell),
+              ),
+            )
+            .width,
         tester.getSize(find.byType(Scaffold)).width,
       );
       expect(find.text('Edit'), findsOneWidget);
