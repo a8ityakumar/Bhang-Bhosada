@@ -94,155 +94,148 @@ class ProfileBannerHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Semantics(
-                    button: onBannerTap != null,
-                    image: !isOwnProfile && hasBanner,
-                    label: onBannerTap != null
-                        ? (hasBanner
-                            ? 'Change profile banner'
-                            : 'Add profile banner')
-                        : 'Profile banner',
-                    child: Material(
-                      color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(18),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(18),
-                        onTap: bannerBusy ? null : onBannerTap,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(18),
-                          child: SizedBox(
-                            height: 168,
-                            width: double.infinity,
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                if (hasBanner)
-                                  Image.network(
-                                    profile.bannerUrl!.trim(),
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) =>
-                                        _BannerFallbackSurface(isDark: isDark),
-                                  )
-                                else
-                                  _BannerFallbackSurface(isDark: isDark),
-                                DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        Colors.black.withValues(alpha: 0.04),
-                                        Colors.black.withValues(alpha: 0.34),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                if (isOwnProfile || hasBanner)
-                                  Positioned(
-                                    top: 10,
-                                    right: 10,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 6,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xBA18181D),
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(
-                                          color: Colors.white.withValues(
-                                            alpha: 0.16,
-                                          ),
-                                        ),
-                                      ),
-                                      child: bannerBusy
-                                          ? const SizedBox(
-                                              width: 14,
-                                              height: 14,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 1.8,
-                                                color: Colors.white,
-                                              ),
-                                            )
-                                          : Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                const Icon(
-                                                  Icons.photo_library_outlined,
-                                                  size: 15,
-                                                  color: Colors.white,
-                                                ),
-                                                const SizedBox(width: 5),
-                                                Text(
-                                                  isOwnProfile
-                                                      ? (hasBanner
-                                                          ? 'Banner'
-                                                          : 'Add banner')
-                                                      : '1',
-                                                  style: theme
-                                                      .textTheme.labelSmall
-                                                      ?.copyWith(
-                                                    color: Colors.white,
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                    ),
-                                  ),
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Semantics(
+              button: onBannerTap != null,
+              image: !isOwnProfile && hasBanner,
+              label: onBannerTap != null
+                  ? (hasBanner
+                      ? 'Change profile banner'
+                      : 'Add profile banner')
+                  : 'Profile banner',
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: bannerBusy ? null : onBannerTap,
+                  child: SizedBox(
+                    height: 168,
+                    width: double.infinity,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (hasBanner)
+                          Image.network(
+                            profile.bannerUrl!.trim(),
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                _BannerFallbackSurface(isDark: isDark),
+                          )
+                        else
+                          _BannerFallbackSurface(isDark: isDark),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.black.withValues(alpha: 0.04),
+                                Colors.black.withValues(alpha: 0.34),
                               ],
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    right: 12,
-                    bottom: -38,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: theme.scaffoldBackgroundColor,
-                        shape: BoxShape.circle,
-                      ),
-                      child: onAvatarTap != null
-                          ? Semantics(
-                              button: true,
-                              label: 'Change profile photo',
-                              child: Material(
-                                type: MaterialType.circle,
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  customBorder: const CircleBorder(),
-                                  onTap: onAvatarTap,
-                                  child: UserAvatar(
-                                    name: profile.primaryLabel,
-                                    avatarUrl: profile.avatarUrl,
-                                    radius: 38,
-                                    decorative: true,
+                        if (isOwnProfile || hasBanner)
+                          Positioned(
+                            top: 10,
+                            right: 16,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xBA18181D),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: Colors.white.withValues(
+                                    alpha: 0.16,
                                   ),
                                 ),
                               ),
-                            )
-                          : UserAvatar(
+                              child: bannerBusy
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 1.8,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.photo_library_outlined,
+                                          size: 15,
+                                          color: Colors.white,
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          isOwnProfile
+                                              ? (hasBanner
+                                                  ? 'Banner'
+                                                  : 'Add banner')
+                                              : '1',
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              right: 16,
+              bottom: -38,
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: theme.scaffoldBackgroundColor,
+                  shape: BoxShape.circle,
+                ),
+                child: onAvatarTap != null
+                    ? Semantics(
+                        button: true,
+                        label: 'Change profile photo',
+                        child: Material(
+                          type: MaterialType.circle,
+                          color: Colors.transparent,
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: onAvatarTap,
+                            child: UserAvatar(
                               name: profile.primaryLabel,
                               avatarUrl: profile.avatarUrl,
                               radius: 38,
+                              decorative: true,
                             ),
-                    ),
-                  ),
-                ],
+                          ),
+                        ),
+                      )
+                    : UserAvatar(
+                        name: profile.primaryLabel,
+                        avatarUrl: profile.avatarUrl,
+                        radius: 38,
+                      ),
               ),
-              const SizedBox(height: 12),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 42),
                 child: Padding(
@@ -420,12 +413,13 @@ class _BannerFallbackSurface extends StatelessWidget {
               ? const <Color>[Color(0xFF1A1B22), Color(0xFF0C0C10)]
               : const <Color>[Color(0xFFECEFF6), Color(0xFFDCE2EF)],
         ),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : Colors.black.withValues(alpha: 0.07),
+        border: Border(
+          bottom: BorderSide(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : Colors.black.withValues(alpha: 0.07),
+          ),
         ),
-        borderRadius: BorderRadius.circular(18),
       ),
     );
   }

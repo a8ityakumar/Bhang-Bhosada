@@ -243,6 +243,10 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Add banner'), findsOneWidget);
+      expect(
+        tester.getRect(find.bySemanticsLabel('Add profile banner')).width,
+        tester.getSize(find.byType(Scaffold)).width,
+      );
       expect(find.text('Edit'), findsOneWidget);
       expect(find.text('10.9k'), findsOneWidget);
       expect(find.text('107'), findsOneWidget);
