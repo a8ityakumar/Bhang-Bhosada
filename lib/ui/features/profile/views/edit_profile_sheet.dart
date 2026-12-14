@@ -5,7 +5,7 @@ import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/app_profile.dart';
-import '../../../core/utils/media_url_helper.dart';
+import '../../../../core/utils/media_url_helper.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../view_models/profile_view_model.dart';

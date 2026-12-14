@@ -217,11 +217,12 @@ class ComposerViewModel extends ChangeNotifier {
             notifyListeners();
             return;
           }
+          final fileSize = await File(path).length();
           _attachment = PendingAttachment(
             fileName: fileName,
             mediaKind: MediaKind.video,
             filePath: path,
-            fileSizeBytes: file.size,
+            fileSizeBytes: fileSize,
             mimeType: 'video/mp4',
           );
           notifyListeners();

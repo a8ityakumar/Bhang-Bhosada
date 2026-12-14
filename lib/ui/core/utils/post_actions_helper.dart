@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/utils/media_url_helper.dart';
 import '../../../domain/models/media_kind.dart';
 import '../../../domain/models/post.dart';
 import '../widgets/video_player_dialog.dart';
-import 'media_url_helper.dart';
 
 /// Shared UI helpers for opening attachments, sharing post links, and confirming deletion.
 abstract final class PostActionsHelper {

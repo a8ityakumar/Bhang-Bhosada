@@ -42,6 +42,7 @@ class _FakeFunctionsClient extends Fake implements FunctionsClient {
     Map<String, dynamic>? queryParameters,
     HttpMethod method = HttpMethod.post,
     String? region,
+    Future<void>? abortSignal,
   }) async {
     if (return401) {
       throw const FunctionException(status: 401, details: 'Unauthorized');
