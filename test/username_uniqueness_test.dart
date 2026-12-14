@@ -72,6 +72,9 @@ class _FakeProfileRepository extends Fake implements ProfileRepository {
     String? username,
     Uint8List? avatarBytes,
     String? avatarFileName,
+    Uint8List? bannerBytes,
+    String? bannerFileName,
+    bool clearBanner = false,
   }) async {
     return AppProfile(
       id: userId,
