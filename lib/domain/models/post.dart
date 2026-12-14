@@ -75,7 +75,11 @@ class Post {
   final bool isPinned;
 
   /// Whether this post includes a file or media attachment.
-  bool get hasAttachment => mediaUrl != null && mediaUrl!.isNotEmpty;
+  bool get hasAttachment =>
+      (mediaUrl != null && mediaUrl!.isNotEmpty) ||
+      (mediaKind == MediaKind.video &&
+          storagePath != null &&
+          storagePath!.isNotEmpty);
 
   /// Returns a copy with selectively updated engagement fields.
   Post copyWith({

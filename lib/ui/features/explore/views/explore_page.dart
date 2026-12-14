@@ -7,6 +7,7 @@ import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/count_formatter.dart';
+import '../../../core/utils/media_url_helper.dart';
 import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/underline_tab_bar.dart';
@@ -807,6 +808,10 @@ class _HighlightRow extends StatelessWidget {
     ];
     final hasImage =
         post.mediaKind == MediaKind.image && (post.mediaUrl ?? '').isNotEmpty;
+    final videoThumb = MediaUrlHelper.videoThumbnailUrl(post, width: 320);
+    final thumbUrl = hasImage
+        ? MediaUrlHelper.thumbnailUrl(post.mediaUrl!, width: 320)
+        : videoThumb;
 
     return InkWell(
       onTap: onTap,
@@ -854,7 +859,7 @@ class _HighlightRow extends StatelessWidget {
                 ],
               ),
             ),
-            if (hasImage || post.mediaKind != MediaKind.text) ...[
+            if (thumbUrl != null || post.mediaKind != MediaKind.text) ...[
               const SizedBox(width: 14),
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
@@ -862,14 +867,36 @@ class _HighlightRow extends StatelessWidget {
                   width: 62,
                   height: 62,
                   color: scheme.surfaceContainerHigh,
-                  child: hasImage
-                      ? Image.network(
-                          post.mediaUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Icon(
-                            _iconFor(post.mediaKind),
-                            color: scheme.onSurfaceVariant,
-                          ),
+                  child: thumbUrl != null
+                      ? Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Image.network(
+                              thumbUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Icon(
+                                _iconFor(post.mediaKind),
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            if (videoThumb != null)
+                              Center(
+                                child: Container(
+                                  width: 24,
+                                  height: 24,
+                                  decoration: BoxDecoration(
+                                    color:
+                                        Colors.black.withValues(alpha: 0.65),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.play_arrow_rounded,
+                                    color: Colors.white,
+                                    size: 16,
+                                  ),
+                                ),
+                              ),
+                          ],
                         )
                       : Icon(
                           _iconFor(post.mediaKind),

@@ -138,13 +138,14 @@ class _ComposerSheetState extends State<ComposerSheet> {
                   ),
                   if (attachment != null) ...[
                     const SizedBox(height: 14),
-                    if (attachment.mediaKind == MediaKind.image)
+                    if (attachment.mediaKind == MediaKind.image &&
+                        attachment.bytes != null)
                       Stack(
                         children: [
                           ClipRRect(
                             borderRadius: BorderRadius.circular(14),
                             child: Image.memory(
-                              attachment.bytes,
+                              attachment.bytes!,
                               height: 200,
                               width: double.infinity,
                               fit: BoxFit.cover,
@@ -226,13 +227,23 @@ class _ComposerSheetState extends State<ComposerSheet> {
                     child: FilledButton(
                       onPressed: _viewModel.isUploading ? null : _onPublish,
                       child: _viewModel.isUploading
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                semanticsLabel: 'Publishing post',
-                              ),
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    semanticsLabel: 'Publishing post',
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  _viewModel.statusMessage ?? 'Uploading…',
+                                ),
+                              ],
                             )
                           : const Text('Post'),
                     ),

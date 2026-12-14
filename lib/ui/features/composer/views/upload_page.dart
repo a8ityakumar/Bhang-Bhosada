@@ -95,7 +95,7 @@ class _UploadPageState extends State<UploadPage> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
                   Text(
-                    'Share class notes, PDFs, photos, videos, audio, code, or any file up to 50 MB.',
+                    'Share photos (JPG/PNG/WebP/GIF), 60s MP4 videos, or PDFs, docs & files up to 50 MB.',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -148,13 +148,14 @@ class _UploadPageState extends State<UploadPage> {
                         ),
                       ),
                     )
-                  else if (attachment.mediaKind == MediaKind.image)
+                  else if (attachment.mediaKind == MediaKind.image &&
+                      attachment.bytes != null)
                     Stack(
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(16),
                           child: Image.memory(
-                            attachment.bytes,
+                            attachment.bytes!,
                             height: 240,
                             width: double.infinity,
                             fit: BoxFit.cover,
@@ -252,7 +253,7 @@ class _UploadPageState extends State<UploadPage> {
                         : const Icon(Icons.arrow_upward_rounded, size: 18),
                     label: Text(
                       _viewModel.isUploading
-                          ? 'Uploading...'
+                          ? (_viewModel.statusMessage ?? 'Uploading…')
                           : 'Publish to Feed',
                     ),
                   ),

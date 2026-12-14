@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/utils/media_url_helper.dart';
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/count_formatter.dart';
@@ -273,7 +274,7 @@ class PostCard extends StatelessWidget {
                                     maxHeight: 360,
                                   ),
                                   child: Image.network(
-                                    post.mediaUrl!,
+                                    MediaUrlHelper.thumbnailUrl(post.mediaUrl!),
                                     width: double.infinity,
                                     fit: BoxFit.cover,
                                     errorBuilder: (_, __, ___) =>
@@ -329,6 +330,13 @@ class PostCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                  )
+                else if (MediaUrlHelper.videoThumbnailUrl(post) != null)
+                  _VideoThumbnailCard(
+                    thumbnailUrl: MediaUrlHelper.videoThumbnailUrl(post)!,
+                    fileName: post.fileName ?? 'Video',
+                    sizeLabel: post.formattedFileSize,
+                    onTap: onOpenAttachment,
                   )
                 else
                   FileAttachmentCard(
@@ -464,6 +472,126 @@ class _ActionButton extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VideoThumbnailCard extends StatelessWidget {
+  const _VideoThumbnailCard({
+    required this.thumbnailUrl,
+    required this.fileName,
+    required this.sizeLabel,
+    required this.onTap,
+  });
+
+  final String thumbnailUrl;
+  final String fileName;
+  final String? sizeLabel;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final meta = <String>['MP4', if (sizeLabel != null) sizeLabel!].join(' • ');
+
+    return Semantics(
+      button: true,
+      excludeSemantics: true,
+      label: 'Play video $fileName, $meta',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFF0B0B0F),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: theme.colorScheme.outlineVariant,
+                width: 0.8,
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(17.5),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: 170,
+                      maxHeight: 340,
+                    ),
+                    child: Image.network(
+                      thumbnailUrl,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const SizedBox(
+                        width: double.infinity,
+                        height: 190,
+                        child: ColoredBox(color: Color(0xFF111216)),
+                      ),
+                    ),
+                  ),
+                  Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.64),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.35),
+                        width: 1.2,
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.play_arrow_rounded,
+                      color: Colors.white,
+                      size: 32,
+                    ),
+                  ),
+                  Positioned(
+                    left: 10,
+                    bottom: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.72),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.14),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.videocam_rounded,
+                            size: 13,
+                            color: Colors.white,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            meta,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

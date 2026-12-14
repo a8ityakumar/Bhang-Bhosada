@@ -1,9 +1,11 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mime/mime.dart';
 import 'package:path/path.dart' as p;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/utils/media_url_helper.dart';
 import '../../domain/models/activity_notification.dart';
 import '../../domain/models/app_profile.dart';
 import '../../domain/models/media_kind.dart';
@@ -12,15 +14,22 @@ import '../../domain/models/post_comment.dart';
 import '../models/comment_api_model.dart';
 import '../models/post_api_model.dart';
 import '../models/profile_api_model.dart';
+import '../services/media_processing_service.dart';
 import '../services/supabase_service.dart';
 
-/// Repository handling feed retrieval, universal file uploads, likes, bookmarks, and comments.
+/// Repository handling feed retrieval, media uploads (ImageKit/B2/Supabase),
+/// likes, bookmarks, and comments.
 class FeedRepository {
   /// Creates a [FeedRepository].
-  FeedRepository({required SupabaseService supabaseService})
-      : _service = supabaseService;
+  FeedRepository({
+    required SupabaseService supabaseService,
+    MediaProcessingService? mediaProcessingService,
+  })  : _service = supabaseService,
+        _mediaProcessor =
+            mediaProcessingService ?? const MediaProcessingService();
 
   final SupabaseService _service;
+  final MediaProcessingService _mediaProcessor;
 
   /// Fetches recent feed posts, optionally filtered by [mediaKind] or [authorId].
   Future<List<Post>> getPosts({MediaKind? mediaKind, String? authorId}) async {
@@ -50,12 +59,20 @@ class FeedRepository {
         .toList(growable: false);
   }
 
-  /// Creates a post with an optional universal file upload ([fileBytes] & [fileName]).
+  /// Creates a post with an optional attachment ([fileBytes] and/or [localFilePath]).
+  ///
+  /// - Photos (`jpg`/`png`/`webp`/`gif`) are compressed + EXIF-stripped and
+  ///   uploaded via ImageKit.
+  /// - MP4 videos (`<=60s`) are compressed to 720p (`<=25 MB`) and uploaded to
+  ///   Backblaze B2 with an ImageKit thumbnail.
+  /// - General documents/audio/other files remain on Supabase Storage.
   Future<Post> createPost({
     required String caption,
     Uint8List? fileBytes,
     String? fileName,
     String? explicitMimeType,
+    String? localFilePath,
+    void Function(String status)? onProgress,
   }) async {
     final user = _service.currentUser;
     if (user == null) {
@@ -66,34 +83,125 @@ class FeedRepository {
     String? storagePath;
     String? mimeType;
     int? fileSizeBytes;
+    String? savedFileName = fileName != null ? p.basename(fileName) : null;
     var mediaKind = MediaKind.text;
 
-    if (fileBytes != null && fileName != null && fileName.isNotEmpty) {
+    final hasFileInput = (fileBytes != null ||
+            (localFilePath != null && localFilePath.trim().isNotEmpty)) &&
+        fileName != null &&
+        fileName.trim().isNotEmpty;
+
+    if (hasFileInput) {
       final baseName = p.basename(fileName);
       final safeName = baseName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
       final extension = p.extension(baseName);
       mimeType = explicitMimeType ??
-          lookupMimeType(baseName, headerBytes: fileBytes.take(32).toList()) ??
+          (fileBytes != null
+              ? lookupMimeType(baseName, headerBytes: fileBytes.take(32).toList())
+              : lookupMimeType(baseName)) ??
           'application/octet-stream';
       mediaKind = MediaKind.infer(mimeType: mimeType, extension: extension);
-      storagePath =
-          '${user.id}/${DateTime.now().millisecondsSinceEpoch}_$safeName';
-      fileSizeBytes = fileBytes.lengthInBytes;
 
-      mediaUrl = await _service.uploadBytes(
-        storagePath: storagePath,
-        bytes: fileBytes,
-        contentType: mimeType,
-      );
+      if (mediaKind == MediaKind.image) {
+        onProgress?.call('Optimizing photo…');
+        final rawBytes = fileBytes ?? await File(localFilePath!).readAsBytes();
+        final processed = await _mediaProcessor.compressPhoto(
+          bytes: rawBytes,
+          fileName: baseName,
+          mimeType: mimeType,
+          maxWidth: 1080,
+          quality: 80,
+        );
+        onProgress?.call('Uploading photo…');
+        final uploaded = await _service.uploadImageToImageKit(
+          bytes: processed.bytes,
+          fileName: processed.fileName,
+        );
+        mediaUrl = uploaded.url;
+        storagePath = uploaded.fileId;
+        savedFileName = processed.fileName;
+        fileSizeBytes = processed.bytes.lengthInBytes;
+        mimeType = processed.mimeType;
+      } else if (mediaKind == MediaKind.video) {
+        File? tempSource;
+        try {
+          var sourcePath = localFilePath?.trim() ?? '';
+          if (sourcePath.isEmpty && fileBytes != null) {
+            tempSource = File(
+              p.join(
+                Directory.systemTemp.path,
+                'oc_vid_${DateTime.now().millisecondsSinceEpoch}_$safeName',
+              ),
+            );
+            await tempSource.writeAsBytes(fileBytes, flush: true);
+            sourcePath = tempSource.path;
+          }
+          if (sourcePath.isEmpty) {
+            throw const MediaValidationException(
+              'Unable to read selected video file.',
+            );
+          }
+
+          final processed = await _mediaProcessor.processVideo(
+            filePath: sourcePath,
+            fileName: baseName,
+            mimeType: mimeType,
+            onProgress: onProgress,
+          );
+
+          if (processed.thumbnailBytes != null &&
+              processed.thumbnailBytes!.isNotEmpty) {
+            onProgress?.call('Uploading thumbnail…');
+            final thumbUploaded = await _service.uploadImageToImageKit(
+              bytes: processed.thumbnailBytes!,
+              fileName: processed.thumbnailFileName,
+            );
+            mediaUrl = thumbUploaded.url;
+          }
+
+          onProgress?.call('Uploading video…');
+          storagePath = await _service.uploadVideoToB2(
+            bytes: processed.videoBytes,
+          );
+          savedFileName = processed.videoFileName;
+          fileSizeBytes = processed.videoBytes.lengthInBytes;
+          mimeType = 'video/mp4';
+        } finally {
+          if (tempSource != null) {
+            try {
+              if (await tempSource.exists()) {
+                await tempSource.delete();
+              }
+            } catch (_) {}
+          }
+        }
+      } else {
+        onProgress?.call('Uploading file…');
+        final rawBytes = fileBytes ?? await File(localFilePath!).readAsBytes();
+        if (rawBytes.lengthInBytes > MediaUrlHelper.maxGeneralUploadBytes) {
+          throw const MediaValidationException(
+            'File exceeds the 50 MB upload limit.',
+          );
+        }
+        storagePath =
+            '${user.id}/${DateTime.now().millisecondsSinceEpoch}_$safeName';
+        fileSizeBytes = rawBytes.lengthInBytes;
+        mediaUrl = await _service.uploadBytes(
+          storagePath: storagePath,
+          bytes: rawBytes,
+          contentType: mimeType,
+        );
+      }
     }
 
+    onProgress?.call('Publishing post…');
     final inserted = await _service.insertPost(
       authorId: user.id,
       caption: caption,
       mediaKind: mediaKind.dbValue,
       mediaUrl: mediaUrl,
       storagePath: storagePath,
-      fileName: fileName != null ? p.basename(fileName) : null,
+      fileName: savedFileName,
       fileSizeBytes: fileSizeBytes,
       mimeType: mimeType,
     );
@@ -101,11 +209,29 @@ class FeedRepository {
     return PostApiModel.fromJson(inserted).toDomain(currentUserId: user.id);
   }
 
-  /// Deletes [post] and removes its uploaded Storage object if present.
+  /// Resolves a signed Backblaze B2 video playback URL (cached per session).
+  Future<String> getVideoPlayUrl({
+    required String storagePath,
+    bool forceRefresh = false,
+  }) {
+    return _service.getVideoPlayUrl(
+      storagePath: storagePath,
+      forceRefresh: forceRefresh,
+    );
+  }
+
+  /// Deletes [post] and cleans up its legacy Supabase Storage object if applicable.
   Future<void> deletePost(Post post) async {
     await _service.deletePost(post.id);
-    if (post.storagePath != null && post.storagePath!.isNotEmpty) {
-      await _service.deleteUploadedObject(post.storagePath!);
+    final path = post.storagePath?.trim() ?? '';
+    if (path.isNotEmpty &&
+        !MediaUrlHelper.isB2VideoStoragePath(path) &&
+        !MediaUrlHelper.isImageKitUrl(post.mediaUrl)) {
+      try {
+        await _service.deleteUploadedObject(path);
+      } catch (_) {
+        // Ignore storage cleanup errors once the database row is deleted.
+      }
     }
   }
 

@@ -4,15 +4,20 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../domain/models/media_kind.dart';
 import '../../../domain/models/post.dart';
+import '../widgets/video_player_dialog.dart';
+import 'media_url_helper.dart';
 
 /// Shared UI helpers for opening attachments, sharing post links, and confirming deletion.
 abstract final class PostActionsHelper {
-  /// Opens an image preview dialog or launches external file URLs.
+  /// Opens an image preview dialog, in-app video player, or external file URL.
   static Future<void> openAttachment(BuildContext context, Post post) async {
     final rawUrl = post.mediaUrl;
-    if (rawUrl == null || rawUrl.isEmpty) return;
+    final hasB2Video = post.mediaKind == MediaKind.video &&
+        MediaUrlHelper.isB2VideoStoragePath(post.storagePath);
 
-    if (post.mediaKind == MediaKind.image) {
+    if ((rawUrl == null || rawUrl.isEmpty) && !hasB2Video) return;
+
+    if (post.mediaKind == MediaKind.image && rawUrl != null) {
       await showDialog<void>(
         context: context,
         builder: (context) => Dialog(
@@ -21,7 +26,7 @@ abstract final class PostActionsHelper {
             children: [
               InteractiveViewer(
                 child: Image.network(
-                  rawUrl,
+                  MediaUrlHelper.fullUrl(rawUrl),
                   fit: BoxFit.contain,
                   semanticLabel:
                       'Image attachment ${post.fileName ?? ''}'.trim(),
@@ -43,6 +48,12 @@ abstract final class PostActionsHelper {
       return;
     }
 
+    if (post.mediaKind == MediaKind.video) {
+      await VideoPlayerDialog.show(context, post: post);
+      return;
+    }
+
+    if (rawUrl == null || rawUrl.isEmpty) return;
     final uri = Uri.tryParse(rawUrl);
     if (uri != null && await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);

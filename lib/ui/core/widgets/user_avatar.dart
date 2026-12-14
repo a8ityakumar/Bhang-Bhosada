@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/media_url_helper.dart';
+
 /// Circular user avatar that gracefully falls back to initials.
 class UserAvatar extends StatelessWidget {
   /// Creates a [UserAvatar].
@@ -29,13 +31,16 @@ class UserAvatar extends StatelessWidget {
     final trimmed = name.trim();
     final initial = trimmed.isNotEmpty ? trimmed[0].toUpperCase() : '?';
     final hasUrl = avatarUrl != null && avatarUrl!.trim().isNotEmpty;
+    final resolvedUrl = hasUrl
+        ? MediaUrlHelper.thumbnailUrl(avatarUrl!.trim(), width: 240)
+        : null;
     final theme = Theme.of(context);
 
     final avatar = CircleAvatar(
       radius: radius,
       backgroundColor: theme.colorScheme.surfaceContainerHighest,
       foregroundColor: theme.colorScheme.onSurface,
-      backgroundImage: hasUrl ? NetworkImage(avatarUrl!) : null,
+      backgroundImage: resolvedUrl != null ? NetworkImage(resolvedUrl) : null,
       child: hasUrl
           ? null
           : Padding(

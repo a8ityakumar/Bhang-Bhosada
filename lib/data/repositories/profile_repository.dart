@@ -1,20 +1,25 @@
 import 'dart:typed_data';
 
 import 'package:mime/mime.dart';
-import 'package:path/path.dart' as p;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../domain/models/app_profile.dart';
 import '../models/profile_api_model.dart';
+import '../services/media_processing_service.dart';
 import '../services/supabase_service.dart';
 
 /// Repository responsible for member profiles and follower relationships.
 class ProfileRepository {
   /// Creates a [ProfileRepository].
-  ProfileRepository({required SupabaseService supabaseService})
-      : _service = supabaseService;
+  ProfileRepository({
+    required SupabaseService supabaseService,
+    MediaProcessingService? mediaProcessingService,
+  })  : _service = supabaseService,
+        _mediaProcessor =
+            mediaProcessingService ?? const MediaProcessingService();
 
   final SupabaseService _service;
+  final MediaProcessingService _mediaProcessor;
 
   /// Checks whether [username] has never been used by another account.
   Future<bool> isUsernameAvailable({
@@ -42,6 +47,24 @@ class ProfileRepository {
         .toList(growable: false);
   }
 
+  Future<String> _uploadProfileImage({
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    final processed = await _mediaProcessor.compressPhoto(
+      bytes: bytes,
+      fileName: fileName,
+      mimeType: lookupMimeType(fileName, headerBytes: bytes.take(32).toList()),
+      maxWidth: 1080,
+      quality: 80,
+    );
+    final uploaded = await _service.uploadImageToImageKit(
+      bytes: processed.bytes,
+      fileName: processed.fileName,
+    );
+    return uploaded.url;
+  }
+
   /// Updates the signed-in user's profile details and returns the saved [AppProfile].
   Future<AppProfile> saveProfile({
     required String userId,
@@ -59,27 +82,17 @@ class ProfileRepository {
   }) async {
     String? avatarUrl;
     if (avatarBytes != null && avatarFileName != null) {
-      final ext = p.extension(avatarFileName).toLowerCase();
-      final sanitizedExt = ext.isEmpty ? '.jpg' : ext;
-      final storagePath =
-          '$userId/avatar_${DateTime.now().millisecondsSinceEpoch}$sanitizedExt';
-      avatarUrl = await _service.uploadBytes(
-        storagePath: storagePath,
+      avatarUrl = await _uploadProfileImage(
         bytes: avatarBytes,
-        contentType: lookupMimeType(avatarFileName) ?? 'image/jpeg',
+        fileName: avatarFileName,
       );
     }
 
     String? bannerUrl;
     if (!clearBanner && bannerBytes != null && bannerFileName != null) {
-      final ext = p.extension(bannerFileName).toLowerCase();
-      final sanitizedExt = ext.isEmpty ? '.jpg' : ext;
-      final storagePath =
-          '$userId/banner_${DateTime.now().millisecondsSinceEpoch}$sanitizedExt';
-      bannerUrl = await _service.uploadBytes(
-        storagePath: storagePath,
+      bannerUrl = await _uploadProfileImage(
         bytes: bannerBytes,
-        contentType: lookupMimeType(bannerFileName) ?? 'image/jpeg',
+        fileName: bannerFileName,
       );
     }
 
@@ -106,14 +119,9 @@ class ProfileRepository {
   }) async {
     String? bannerUrl;
     if (bannerBytes != null && bannerFileName != null) {
-      final ext = p.extension(bannerFileName).toLowerCase();
-      final sanitizedExt = ext.isEmpty ? '.jpg' : ext;
-      final storagePath =
-          '$userId/banner_${DateTime.now().millisecondsSinceEpoch}$sanitizedExt';
-      bannerUrl = await _service.uploadBytes(
-        storagePath: storagePath,
+      bannerUrl = await _uploadProfileImage(
         bytes: bannerBytes,
-        contentType: lookupMimeType(bannerFileName) ?? 'image/jpeg',
+        fileName: bannerFileName,
       );
     }
 

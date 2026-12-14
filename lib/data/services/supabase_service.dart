@@ -1,16 +1,29 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/supabase_config.dart';
+import '../../core/utils/media_url_helper.dart';
 import '../../core/utils/username_validator.dart';
 
 /// Stateless wrapper around the [SupabaseClient] for database, auth, and storage.
 class SupabaseService {
-  /// Creates a [SupabaseService] backed by [client].
-  SupabaseService({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+  /// Creates a [SupabaseService] backed by [client] and optional [httpClient].
+  SupabaseService({
+    SupabaseClient? client,
+    http.Client? httpClient,
+  })  : _client = client ?? Supabase.instance.client,
+        _httpClient = httpClient ?? http.Client();
 
   final SupabaseClient _client;
+  final http.Client _httpClient;
+  static final Map<String, String> _b2PlayUrlCache = <String, String>{};
+
+  /// Clears cached B2 playback URLs (e.g. in tests or on session reset).
+  @visibleForTesting
+  static void clearPlayUrlCache() => _b2PlayUrlCache.clear();
 
   static const String _legacyProfileColumns =
       'id, username, display_name, campus_tag, bio, status_note, website_url, avatar_url';
@@ -139,13 +152,17 @@ class SupabaseService {
   }
 
   /// Restores an existing user session from a saved [refreshToken].
-  Future<AuthResponse> switchSession(String refreshToken) =>
-      _client.auth.setSession(refreshToken);
+  Future<AuthResponse> switchSession(String refreshToken) {
+    _b2PlayUrlCache.clear();
+    return _client.auth.setSession(refreshToken);
+  }
 
   /// Signs out the current user on this device only so other saved device
   /// sessions keep valid refresh tokens.
-  Future<void> signOut({SignOutScope scope = SignOutScope.local}) =>
-      _client.auth.signOut(scope: scope);
+  Future<void> signOut({SignOutScope scope = SignOutScope.local}) {
+    _b2PlayUrlCache.clear();
+    return _client.auth.signOut(scope: scope);
+  }
 
   /// Fetches a single profile row for [userId].
   Future<Map<String, dynamic>?> fetchProfile(String userId) {
@@ -335,6 +352,199 @@ class SupabaseService {
       }
       return posts;
     });
+  }
+
+  /// Uploads an image to ImageKit using short-lived auth parameters from the
+  /// `imagekit-auth` Edge Function and returns `{url, fileId}`.
+  Future<({String url, String fileId})> uploadImageToImageKit({
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    final FunctionResponse authRes;
+    try {
+      authRes = await _client.functions.invoke('imagekit-auth');
+    } on FunctionException catch (error) {
+      if (error.status == 401) {
+        throw const AuthException('Session expired. Please sign in again.');
+      }
+      throw StorageException(
+        _extractFunctionError(error.details) ??
+            'Could not authorize photo upload.',
+      );
+    }
+
+    if (authRes.status == 401) {
+      throw const AuthException('Session expired. Please sign in again.');
+    }
+    if (authRes.status >= 400 || authRes.data is! Map) {
+      throw const StorageException('Could not authorize photo upload.');
+    }
+
+    final auth = Map<String, dynamic>.from(authRes.data as Map);
+    final req = http.MultipartRequest(
+      'POST',
+      Uri.parse(MediaUrlHelper.imageKitUploadEndpoint),
+    );
+    req.files.add(
+      http.MultipartFile.fromBytes(
+        'file',
+        bytes,
+        filename: fileName,
+      ),
+    );
+    final folder = auth['folder']?.toString() ?? '';
+    req.fields.addAll(<String, String>{
+      'fileName': fileName,
+      'publicKey': '${auth['publicKey']}',
+      'signature': '${auth['signature']}',
+      'token': '${auth['token']}',
+      'expire': '${auth['expire']}',
+      if (folder.isNotEmpty) 'folder': folder,
+      'useUniqueFileName': 'true',
+    });
+
+    final streamed = await _httpClient.send(req);
+    final body = await streamed.stream.bytesToString();
+    if (streamed.statusCode != 200) {
+      throw StorageException('ImageKit upload failed (${streamed.statusCode}).');
+    }
+
+    final decoded = jsonDecode(body);
+    if (decoded is! Map) {
+      throw const StorageException('Unexpected response from photo upload.');
+    }
+    final result = Map<String, dynamic>.from(decoded);
+    final url = (result['url'] as String?)?.trim() ?? '';
+    final fileId = (result['fileId'] as String?)?.trim() ?? '';
+    if (url.isEmpty || fileId.isEmpty) {
+      throw const StorageException('Photo upload response missing file URL.');
+    }
+    return (url: url, fileId: fileId);
+  }
+
+  /// Uploads an MP4 video directly to Backblaze B2 using a signed PUT URL
+  /// from `b2-video-url` and returns the object storage `key`.
+  Future<String> uploadVideoToB2({required Uint8List bytes}) async {
+    final FunctionResponse res;
+    try {
+      res = await _client.functions.invoke(
+        'b2-video-url',
+        body: <String, dynamic>{
+          'action': 'upload',
+          'contentType': 'video/mp4',
+          'size': bytes.lengthInBytes,
+        },
+      );
+    } on FunctionException catch (error) {
+      if (error.status == 401) {
+        throw const AuthException('Session expired. Please sign in again.');
+      }
+      throw StorageException(
+        _friendlyVideoBackendError(_extractFunctionError(error.details)),
+      );
+    }
+
+    if (res.status == 401) {
+      throw const AuthException('Session expired. Please sign in again.');
+    }
+    if (res.status >= 400 || res.data is! Map) {
+      throw StorageException(
+        _friendlyVideoBackendError(_extractFunctionError(res.data)),
+      );
+    }
+
+    final data = Map<String, dynamic>.from(res.data as Map);
+    final uploadUrl = (data['uploadUrl'] as String?)?.trim() ?? '';
+    final key = (data['key'] as String?)?.trim() ?? '';
+    if (uploadUrl.isEmpty || key.isEmpty) {
+      throw const StorageException('Could not initialize video upload.');
+    }
+
+    final putResponse = await _httpClient.put(
+      Uri.parse(uploadUrl),
+      headers: const <String, String>{'Content-Type': 'video/mp4'},
+      body: bytes,
+    );
+    if (putResponse.statusCode < 200 || putResponse.statusCode >= 300) {
+      throw StorageException(
+        'Video upload failed (${putResponse.statusCode}). Please try again.',
+      );
+    }
+    return key;
+  }
+
+  /// Requests a 6-hour Backblaze B2 playback URL for [storagePath], cached
+  /// in memory per session unless [forceRefresh] is `true`.
+  Future<String> getVideoPlayUrl({
+    required String storagePath,
+    bool forceRefresh = false,
+  }) async {
+    final trimmedKey = storagePath.trim();
+    if (!forceRefresh) {
+      final cached = _b2PlayUrlCache[trimmedKey];
+      if (cached != null && cached.isNotEmpty) {
+        return cached;
+      }
+    }
+
+    final FunctionResponse res;
+    try {
+      res = await _client.functions.invoke(
+        'b2-video-url',
+        body: <String, dynamic>{
+          'action': 'play',
+          'key': trimmedKey,
+        },
+      );
+    } on FunctionException catch (error) {
+      if (error.status == 401) {
+        throw const AuthException('Session expired. Please sign in again.');
+      }
+      throw StorageException(
+        _extractFunctionError(error.details) ??
+            'Could not load video playback link.',
+      );
+    }
+
+    if (res.status == 401) {
+      throw const AuthException('Session expired. Please sign in again.');
+    }
+    if (res.status >= 400 || res.data is! Map) {
+      throw const StorageException('Could not load video playback link.');
+    }
+
+    final data = Map<String, dynamic>.from(res.data as Map);
+    final playUrl = (data['playUrl'] as String?)?.trim() ?? '';
+    if (playUrl.isEmpty) {
+      throw const StorageException('Video playback link unavailable.');
+    }
+    _b2PlayUrlCache[trimmedKey] = playUrl;
+    return playUrl;
+  }
+
+  String? _extractFunctionError(dynamic details) {
+    if (details is Map) {
+      final msg = details['error'] ?? details['message'];
+      if (msg != null && msg.toString().trim().isNotEmpty) {
+        return msg.toString().trim();
+      }
+    } else if (details is String && details.trim().isNotEmpty) {
+      return details.trim();
+    }
+    return null;
+  }
+
+  String _friendlyVideoBackendError(String? raw) {
+    final lower = (raw ?? '').toLowerCase();
+    if (lower.contains('25') || lower.contains('size') || lower.contains('large')) {
+      return 'Videos must be 25 MB or smaller.';
+    }
+    if (lower.contains('mp4') || lower.contains('content') || lower.contains('type')) {
+      return MediaUrlHelper.unsupportedVideoMessage;
+    }
+    return (raw != null && raw.isNotEmpty)
+        ? raw
+        : 'Could not upload video. Please try again.';
   }
 
   /// Uploads raw [bytes] to [storagePath] in the universal uploads bucket and returns the public URL.

@@ -3,10 +3,12 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/utils/media_url_helper.dart';
 import '../../../../core/utils/username_validator.dart';
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
+import '../../../../data/services/media_processing_service.dart';
 import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/post.dart';
 
@@ -127,24 +129,36 @@ class ProfileViewModel extends ChangeNotifier {
     }
   }
 
-  /// Picks a new avatar image from the gallery.
+  /// Picks a new avatar image from the gallery (`jpg`/`png`/`webp`/`gif`).
   Future<void> pickAvatar() async {
+    _errorMessage = null;
     final picked = await _imagePicker.pickImage(
       source: ImageSource.gallery,
-      maxWidth: 512,
-      maxHeight: 512,
+      maxWidth: 1080,
+      maxHeight: 1080,
       imageQuality: 85,
     );
     if (picked == null) return;
 
+    final fileName = p.basename(picked.name);
+    if (!MediaUrlHelper.isAllowedImage(
+      fileName: fileName,
+      mimeType: picked.mimeType,
+    )) {
+      _errorMessage = MediaUrlHelper.unsupportedImageMessage;
+      notifyListeners();
+      return;
+    }
+
     _pendingAvatarBytes = await picked.readAsBytes();
-    _pendingAvatarFileName = p.basename(picked.name);
+    _pendingAvatarFileName = fileName;
     _successMessage = null;
     notifyListeners();
   }
 
   /// Picks a new banner image from the gallery for the edit sheet draft.
   Future<void> pickBanner() async {
+    _errorMessage = null;
     final picked = await _imagePicker.pickImage(
       source: ImageSource.gallery,
       maxWidth: 1600,
@@ -153,8 +167,18 @@ class ProfileViewModel extends ChangeNotifier {
     );
     if (picked == null) return;
 
+    final fileName = p.basename(picked.name);
+    if (!MediaUrlHelper.isAllowedImage(
+      fileName: fileName,
+      mimeType: picked.mimeType,
+    )) {
+      _errorMessage = MediaUrlHelper.unsupportedImageMessage;
+      notifyListeners();
+      return;
+    }
+
     _pendingBannerBytes = await picked.readAsBytes();
-    _pendingBannerFileName = p.basename(picked.name);
+    _pendingBannerFileName = fileName;
     _clearBanner = false;
     _successMessage = null;
     notifyListeners();
@@ -189,8 +213,17 @@ class ProfileViewModel extends ChangeNotifier {
     );
     if (picked == null) return false;
 
-    final bytes = await picked.readAsBytes();
     final fileName = p.basename(picked.name);
+    if (!MediaUrlHelper.isAllowedImage(
+      fileName: fileName,
+      mimeType: picked.mimeType,
+    )) {
+      _errorMessage = MediaUrlHelper.unsupportedImageMessage;
+      notifyListeners();
+      return false;
+    }
+
+    final bytes = await picked.readAsBytes();
 
     _isSaving = true;
     _errorMessage = null;
@@ -207,10 +240,16 @@ class ProfileViewModel extends ChangeNotifier {
       _clearBanner = false;
       _successMessage = 'Banner updated.';
       return true;
+    } on MediaValidationException catch (error) {
+      _errorMessage = error.message;
+      return false;
     } on PostgrestException catch (error) {
       _errorMessage = error.message;
       return false;
     } on StorageException catch (error) {
+      _errorMessage = error.message;
+      return false;
+    } on AuthException catch (error) {
       _errorMessage = error.message;
       return false;
     } catch (_) {
@@ -336,6 +375,9 @@ class ProfileViewModel extends ChangeNotifier {
       _clearBanner = false;
       _successMessage = 'Profile saved.';
       return true;
+    } on MediaValidationException catch (error) {
+      _errorMessage = error.message;
+      return false;
     } on PostgrestException catch (error) {
       final msg = error.message.toLowerCase();
       if (error.code == '23505' ||
@@ -349,6 +391,9 @@ class ProfileViewModel extends ChangeNotifier {
       }
       return false;
     } on StorageException catch (error) {
+      _errorMessage = error.message;
+      return false;
+    } on AuthException catch (error) {
       _errorMessage = error.message;
       return false;
     } catch (_) {

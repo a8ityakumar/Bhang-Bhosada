@@ -5,6 +5,7 @@ import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/count_formatter.dart';
+import '../../../core/utils/media_url_helper.dart';
 import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/user_avatar.dart';
@@ -122,7 +123,10 @@ class ProfileBannerHeader extends StatelessWidget {
                       children: [
                         if (hasBanner)
                           Image.network(
-                            profile.bannerUrl!.trim(),
+                            MediaUrlHelper.thumbnailUrl(
+                              profile.bannerUrl!.trim(),
+                              width: 1080,
+                            ),
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) =>
                                 _BannerFallbackSurface(isDark: isDark),
@@ -1028,6 +1032,10 @@ class MediaMosaicGrid extends StatelessWidget {
         final isImage = post.mediaKind == MediaKind.image &&
             post.mediaUrl != null &&
             post.mediaUrl!.isNotEmpty;
+        final videoThumb = MediaUrlHelper.videoThumbnailUrl(post, width: 720);
+        final previewUrl = isImage
+            ? MediaUrlHelper.thumbnailUrl(post.mediaUrl!, width: 720)
+            : videoThumb;
         final title = (post.fileName != null && post.fileName!.trim().isNotEmpty)
             ? post.fileName!.trim()
             : (post.caption.trim().isNotEmpty
@@ -1043,12 +1051,12 @@ class MediaMosaicGrid extends StatelessWidget {
             blurSigma: 16,
             padding: EdgeInsets.zero,
             onTap: () => onTapPost(post),
-            child: isImage
+            child: previewUrl != null
                 ? Stack(
                     fit: StackFit.expand,
                     children: [
                       Image.network(
-                        post.mediaUrl!,
+                        previewUrl,
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => _FileMosaicBody(
                           icon: _iconFor(post.mediaKind),
@@ -1057,6 +1065,22 @@ class MediaMosaicGrid extends StatelessWidget {
                           badgeBg: badgeBg,
                         ),
                       ),
+                      if (videoThumb != null)
+                        Center(
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.62),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.play_arrow_rounded,
+                              color: Colors.white,
+                              size: 24,
+                            ),
+                          ),
+                        ),
                       Positioned(
                         left: 10,
                         right: 10,
