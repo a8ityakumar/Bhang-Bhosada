@@ -99,7 +99,7 @@ class _FakeFeedRepository extends Fake implements FeedRepository {
   }
 
   @override
-  Future<List<Post>> getSavedPosts(String userId) async => const <Post>[];
+  Future<List<Post>> getBookmarkedPosts() async => const <Post>[];
 
   @override
   Future<List<ActivityNotification>> getNotifications() async =>
