@@ -252,21 +252,13 @@ class ProfileBannerHeader extends StatelessWidget {
                     children: [
                       Semantics(
                         header: true,
-                        child: Wrap(
-                          spacing: 7,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              profile.primaryLabel,
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                fontSize: 21,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.4,
-                              ),
-                            ),
-                            RoleBadge(profile: profile),
-                          ],
+                        child: Text(
+                          profile.primaryLabel,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.4,
+                          ),
                         ),
                       ),
                       if (profile.campusTag.trim().isNotEmpty) ...[

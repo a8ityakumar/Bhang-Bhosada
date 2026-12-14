@@ -6,6 +6,7 @@ import 'package:open_campus/domain/models/post.dart';
 import 'package:open_campus/ui/core/theme/app_theme.dart';
 import 'package:open_campus/ui/core/utils/count_formatter.dart';
 import 'package:open_campus/ui/core/widgets/liquid_glass.dart';
+import 'package:open_campus/ui/core/widgets/role_badge.dart';
 import 'package:open_campus/ui/features/profile/views/profile_header_widgets.dart';
 
 void main() {
@@ -233,6 +234,7 @@ void main() {
       );
 
       expect(find.text('Aditya'), findsOneWidget);
+      expect(find.byType(RoleBadge), findsNothing);
       expect(find.text('18, Ghaziabad, ABESIT'), findsOneWidget);
       expect(
         find.text(
