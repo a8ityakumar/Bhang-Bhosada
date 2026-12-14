@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_campus/data/repositories/auth_repository.dart';
 import 'package:open_campus/data/repositories/feed_repository.dart';
@@ -105,6 +106,18 @@ class _FakeFeedRepository extends Fake implements FeedRepository {
       const <ActivityNotification>[];
 }
 
+Future<void> _pressSystemBack(WidgetTester tester) async {
+  final message = const JSONMethodCodec().encodeMethodCall(
+    const MethodCall('popRoute'),
+  );
+  await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+    SystemChannels.navigation.name,
+    message,
+    (_) {},
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets(
       'Back button pops pushed screens first, returns Search/Accounts tabs to Home, then confirms before leaving app',
@@ -166,8 +179,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AuthorProfilePage), findsOneWidget);
 
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+    await _pressSystemBack(tester);
     expect(find.byType(AuthorProfilePage), findsNothing);
     expect(find.text('Do you want to leave the app?'), findsNothing);
     expect(exitAppCalled, isFalse);
@@ -182,8 +194,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ExplorePage), findsOneWidget);
 
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+    await _pressSystemBack(tester);
     expect(find.byType(FeedPage), findsOneWidget);
     expect(find.text('Do you want to leave the app?'), findsNothing);
     expect(exitAppCalled, isFalse);
@@ -198,15 +209,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ProfilePage), findsOneWidget);
 
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+    await _pressSystemBack(tester);
     expect(find.byType(FeedPage), findsOneWidget);
     expect(find.text('Do you want to leave the app?'), findsNothing);
     expect(exitAppCalled, isFalse);
 
     // 4. Press Back on Home -> shows exit confirmation; "No" keeps app open.
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+    await _pressSystemBack(tester);
     expect(find.text('Do you want to leave the app?'), findsOneWidget);
 
     await tester.tap(find.text('No'));
@@ -215,8 +224,7 @@ void main() {
     expect(exitAppCalled, isFalse);
 
     // 5. Press Back on Home again -> tap "Yes" -> closes app.
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+    await _pressSystemBack(tester);
     expect(find.text('Do you want to leave the app?'), findsOneWidget);
 
     await tester.tap(find.text('Yes'));
