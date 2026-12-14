@@ -305,6 +305,7 @@ void main() {
       );
 
       expect(find.text('Aditya'), findsOneWidget);
+      expect(find.text('@a8ityakumar'), findsOneWidget);
       expect(find.byType(RoleBadge), findsNothing);
       expect(find.text('18, Ghaziabad, ABESIT'), findsOneWidget);
       expect(
@@ -387,6 +388,20 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+
+    final bannerRect = tester.getRect(
+      find.ancestor(
+        of: find.text('Add banner'),
+        matching: find.byType(InkWell),
+      ),
+    );
+    expect(bannerRect.top, 0.0);
+    expect(find.text('Aditya Kumar'), findsOneWidget);
+    expect(find.text('@a8ityakumar'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('@a8ityakumar')).dy,
+      greaterThan(tester.getTopLeft(find.text('Aditya Kumar')).dy),
+    );
 
     expect(find.text('Edit'), findsOneWidget);
     await tester.tap(find.text('Edit'));

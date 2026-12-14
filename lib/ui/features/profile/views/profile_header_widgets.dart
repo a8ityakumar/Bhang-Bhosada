@@ -89,6 +89,10 @@ class ProfileBannerHeader extends StatelessWidget {
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final hasBanner = (profile.bannerUrl ?? '').trim().isNotEmpty;
+    final topInset = MediaQuery.paddingOf(context).top;
+    final showHandleSubline =
+        (profile.username ?? '').trim().isNotEmpty &&
+        profile.handleLabel != profile.primaryLabel;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -109,7 +113,7 @@ class ProfileBannerHeader extends StatelessWidget {
                 child: InkWell(
                   onTap: bannerBusy ? null : onBannerTap,
                   child: SizedBox(
-                    height: 168,
+                    height: 156 + topInset,
                     width: double.infinity,
                     child: Stack(
                       fit: StackFit.expand,
@@ -132,15 +136,17 @@ class ProfileBannerHeader extends StatelessWidget {
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: [
+                                Colors.black.withValues(alpha: 0.28),
                                 Colors.black.withValues(alpha: 0.04),
-                                Colors.black.withValues(alpha: 0.34),
+                                Colors.black.withValues(alpha: 0.42),
                               ],
+                              stops: const <double>[0.0, 0.45, 1.0],
                             ),
                           ),
                         ),
                         if (isOwnProfile || hasBanner)
                           Positioned(
-                            top: 10,
+                            bottom: 10,
                             right: 16,
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(12),
@@ -214,7 +220,7 @@ class ProfileBannerHeader extends StatelessWidget {
               ),
             ),
             Positioned(
-              right: 16,
+              left: 16,
               bottom: -46,
               child: Container(
                 padding: const EdgeInsets.all(4),
@@ -235,7 +241,7 @@ class ProfileBannerHeader extends StatelessWidget {
                             child: UserAvatar(
                               name: profile.primaryLabel,
                               avatarUrl: profile.avatarUrl,
-                              radius: 48,
+                              radius: 46,
                               decorative: true,
                             ),
                           ),
@@ -244,50 +250,50 @@ class ProfileBannerHeader extends StatelessWidget {
                     : UserAvatar(
                         name: profile.primaryLabel,
                         avatarUrl: profile.avatarUrl,
-                        radius: 48,
+                        radius: 46,
                       ),
               ),
             ),
           ],
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          padding: const EdgeInsets.fromLTRB(16, 54, 16, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 46),
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 126),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          profile.primaryLabel,
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                      ),
-                      if (profile.campusTag.trim().isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          profile.campusTag.trim(),
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: scheme.onSurface,
-                          ),
-                        ),
-                      ],
-                    ],
+              Semantics(
+                header: true,
+                child: Text(
+                  profile.primaryLabel,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
                   ),
                 ),
               ),
+              if (showHandleSubline) ...[
+                const SizedBox(height: 2),
+                Text(
+                  profile.handleLabel,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontSize: 14.5,
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+              if (profile.campusTag.trim().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  profile.campusTag.trim(),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ],
               if (profile.bio.trim().isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(

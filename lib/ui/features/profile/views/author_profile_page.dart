@@ -8,7 +8,6 @@ import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/liquid_glass.dart';
-import '../../../core/widgets/role_badge.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/post_card.dart';
 import '../../feed/views/post_detail_sheet.dart';
@@ -325,122 +324,123 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
             .toList(growable: false);
         final isFollowing = widget.feedViewModel.isFollowing(profile.id);
 
-        return Scaffold(
-          extendBodyBehindAppBar: true,
-          appBar: LiquidGlassAppBar(
-            centerTitle: true,
-            leading: LiquidGlassCircleButton(
-              tooltip: 'Back',
-              icon: Icons.arrow_back_ios_new_rounded,
-              onPressed: () => Navigator.of(context).maybePop(),
-            ),
-            title: Semantics(
-              header: true,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      profile.handleLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
+        return LiquidBackground(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: Stack(
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: RefreshIndicator(
+                      onRefresh: () async {
+                        await Future.wait<void>(<Future<void>>[
+                          _loadSocialStats(),
+                          widget.feedViewModel.refresh(silent: true),
+                        ]);
+                      },
+                      child: MediaQuery.removePadding(
+                        context: context,
+                        removeTop: true,
+                        child: ListView(
+                          padding: const EdgeInsets.only(bottom: 36),
+                          children: [
+                            ProfileBannerHeader(
+                              profile: profile,
+                              followerCount: _followerCount,
+                              followingCount: _followingCount,
+                              isOwnProfile: isOwnProfile,
+                              isFollowing: isFollowing,
+                              followBusy: _followBusy,
+                              onBannerTap: isOwnProfile &&
+                                      widget.profileRepository != null
+                                  ? () => _handleOwnBannerTap(profile)
+                                  : null,
+                              onAvatarTap: isOwnProfile &&
+                                      widget.profileRepository != null
+                                  ? () => _openEditProfile(profile)
+                                  : null,
+                              onTapFollowers: isOwnProfile &&
+                                      widget.profileRepository != null
+                                  ? () => _openFollowList(followers: true)
+                                  : null,
+                              onTapFollowing: isOwnProfile &&
+                                      widget.profileRepository != null
+                                  ? () => _openFollowList(followers: false)
+                                  : null,
+                              onPrimaryAction: isOwnProfile
+                                  ? (widget.profileRepository != null
+                                      ? () => _openEditProfile(profile)
+                                      : null)
+                                  : _handleToggleFollow,
+                            ),
+                            if (authorPosts.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.all(32),
+                                child: Text(
+                                  'No posts yet.',
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              )
+                            else ...[
+                              for (var i = 0; i < authorPosts.length; i++) ...[
+                                if (i > 0)
+                                  Divider(
+                                    height: 1,
+                                    thickness: 1,
+                                    color: theme.colorScheme.outlineVariant,
+                                  ),
+                                _buildCard(context, authorPosts[i]),
+                              ],
+                            ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                  if (profile.hasBadge) ...[
-                    const SizedBox(width: 6),
-                    RoleBadge(profile: profile, compact: true),
-                  ],
-                ],
-              ),
-            ),
-            actions: [
-              LiquidGlassCircleButton(
-                tooltip: 'Account menu',
-                icon: Icons.more_vert_rounded,
-                onPressed: () => _openProfileMenu(
-                  profile,
-                  isOwnProfile: isOwnProfile,
-                  isFollowing: isFollowing,
                 ),
-              ),
-            ],
-          ),
-          body: LiquidBackground(
-            child: SafeArea(
-              bottom: false,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
-                  child: RefreshIndicator(
-                    onRefresh: () async {
-                      await Future.wait<void>(<Future<void>>[
-                        _loadSocialStats(),
-                        widget.feedViewModel.refresh(silent: true),
-                      ]);
-                    },
-                    child: ListView(
-                      padding: const EdgeInsets.only(bottom: 36),
-                      children: [
-                        ProfileBannerHeader(
-                          profile: profile,
-                          followerCount: _followerCount,
-                          followingCount: _followingCount,
-                          isOwnProfile: isOwnProfile,
-                          isFollowing: isFollowing,
-                          followBusy: _followBusy,
-                          onBannerTap: isOwnProfile &&
-                                  widget.profileRepository != null
-                              ? () => _handleOwnBannerTap(profile)
-                              : null,
-                          onAvatarTap: isOwnProfile &&
-                                  widget.profileRepository != null
-                              ? () => _openEditProfile(profile)
-                              : null,
-                          onTapFollowers: isOwnProfile &&
-                                  widget.profileRepository != null
-                              ? () => _openFollowList(followers: true)
-                              : null,
-                          onTapFollowing: isOwnProfile &&
-                                  widget.profileRepository != null
-                              ? () => _openFollowList(followers: false)
-                              : null,
-                          onPrimaryAction: isOwnProfile
-                              ? (widget.profileRepository != null
-                                  ? () => _openEditProfile(profile)
-                                  : null)
-                              : _handleToggleFollow,
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 640),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+                          child: Row(
+                            children: [
+                              LiquidGlassCircleButton(
+                                tooltip: 'Back',
+                                icon: Icons.arrow_back_ios_new_rounded,
+                                translucentOverlay: true,
+                                onPressed: () =>
+                                    Navigator.of(context).maybePop(),
+                              ),
+                              const Spacer(),
+                              LiquidGlassCircleButton(
+                                tooltip: 'Account menu',
+                                icon: Icons.more_vert_rounded,
+                                translucentOverlay: true,
+                                onPressed: () => _openProfileMenu(
+                                  profile,
+                                  isOwnProfile: isOwnProfile,
+                                  isFollowing: isFollowing,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        if (authorPosts.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.all(32),
-                            child: Text(
-                              'No posts yet.',
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          )
-                        else ...[
-                          for (var i = 0; i < authorPosts.length; i++) ...[
-                            if (i > 0)
-                              Divider(
-                                height: 1,
-                                thickness: 1,
-                                color: theme.colorScheme.outlineVariant,
-                              ),
-                            _buildCard(context, authorPosts[i]),
-                          ],
-                        ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ),
           ),
         );

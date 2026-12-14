@@ -12,7 +12,6 @@ import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/liquid_glass.dart';
-import '../../../core/widgets/role_badge.dart';
 import '../../auth/views/account_switcher_sheet.dart';
 import '../../auth/views/auth_sheet.dart';
 import '../../feed/view_models/feed_view_model.dart';
@@ -501,116 +500,128 @@ class _ProfilePageState extends State<ProfilePage> {
         return LiquidBackground(
           child: Scaffold(
             backgroundColor: Colors.transparent,
-            extendBodyBehindAppBar: true,
-            appBar: LiquidGlassAppBar(
-              centerTitle: true,
-              leading: backButton,
-              title: Semantics(
-              header: true,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      profile.handleLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
+            body: Stack(
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: RefreshIndicator(
+                      onRefresh: _viewModel.load,
+                      child: _viewModel.isLoading
+                          ? const Center(child: CircularProgressIndicator())
+                          : MediaQuery.removePadding(
+                              context: context,
+                              removeTop: true,
+                              child: ListView(
+                                padding: const EdgeInsets.only(bottom: 120),
+                                children: [
+                                  ProfileBannerHeader(
+                                    profile: profile,
+                                    followerCount: _viewModel.followerCount,
+                                    followingCount: _viewModel.followingCount,
+                                    isOwnProfile: true,
+                                    bannerBusy: _viewModel.isSaving,
+                                    onBannerTap: () =>
+                                        _handleBannerTap(profile),
+                                    onAvatarTap: _openEditProfile,
+                                    onPrimaryAction: _openEditProfile,
+                                    onTapFollowers: () =>
+                                        _openFollowList(followers: true),
+                                    onTapFollowing: () =>
+                                        _openFollowList(followers: false),
+                                  ),
+                                  if (myPosts.isEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        24,
+                                        36,
+                                        24,
+                                        24,
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          Icon(
+                                            Icons.collections_outlined,
+                                            size: 32,
+                                            color: theme
+                                                .colorScheme.onSurfaceVariant,
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Text(
+                                            'No posts yet',
+                                            style: theme.textTheme.bodyMedium
+                                                ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Tap + to share notes, photos, videos, or files.',
+                                            textAlign: TextAlign.center,
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                              color: theme
+                                                  .colorScheme.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    )
+                                  else ...[
+                                    for (var i = 0; i < myPosts.length; i++) ...[
+                                      if (i > 0)
+                                        Divider(
+                                          height: 1,
+                                          thickness: 1,
+                                          color:
+                                              theme.colorScheme.outlineVariant,
+                                        ),
+                                      _buildCard(context, myPosts[i]),
+                                    ],
+                                  ],
+                                ],
+                              ),
+                            ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 640),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+                          child: Row(
+                            children: [
+                              if (canPop)
+                                LiquidGlassCircleButton(
+                                  tooltip: 'Back',
+                                  icon: Icons.arrow_back_ios_new_rounded,
+                                  translucentOverlay: true,
+                                  onPressed: () =>
+                                      Navigator.of(context).maybePop(),
+                                ),
+                              const Spacer(),
+                              LiquidGlassCircleButton(
+                                tooltip: 'Account menu',
+                                icon: Icons.more_vert_rounded,
+                                translucentOverlay: true,
+                                onPressed: () => _openAccountMenu(profile),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  if (profile.hasBadge) ...[
-                    const SizedBox(width: 6),
-                    RoleBadge(profile: profile, compact: true),
-                  ],
-                ],
-              ),
-            ),
-            actions: [
-              LiquidGlassCircleButton(
-                tooltip: 'Account menu',
-                icon: Icons.more_vert_rounded,
-                onPressed: () => _openAccountMenu(profile),
-              ),
-            ],
-          ),
-          body: SafeArea(
-            bottom: false,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 640),
-                child: RefreshIndicator(
-                  onRefresh: _viewModel.load,
-                  child: _viewModel.isLoading
-                      ? const Center(child: CircularProgressIndicator())
-                      : ListView(
-                          padding: const EdgeInsets.only(bottom: 120),
-                          children: [
-                            ProfileBannerHeader(
-                              profile: profile,
-                              followerCount: _viewModel.followerCount,
-                              followingCount: _viewModel.followingCount,
-                              isOwnProfile: true,
-                              bannerBusy: _viewModel.isSaving,
-                              onBannerTap: () => _handleBannerTap(profile),
-                              onAvatarTap: _openEditProfile,
-                              onPrimaryAction: _openEditProfile,
-                              onTapFollowers: () =>
-                                  _openFollowList(followers: true),
-                              onTapFollowing: () =>
-                                  _openFollowList(followers: false),
-                            ),
-                            if (myPosts.isEmpty)
-                              Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(24, 36, 24, 24),
-                                child: Column(
-                                  children: [
-                                    Icon(
-                                      Icons.collections_outlined,
-                                      size: 32,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      'No posts yet',
-                                      style:
-                                          theme.textTheme.bodyMedium?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      'Tap + to share notes, photos, videos, or files.',
-                                      textAlign: TextAlign.center,
-                                      style:
-                                          theme.textTheme.bodySmall?.copyWith(
-                                        color:
-                                            theme.colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            else ...[
-                              for (var i = 0; i < myPosts.length; i++) ...[
-                                if (i > 0)
-                                  Divider(
-                                    height: 1,
-                                    thickness: 1,
-                                    color: theme.colorScheme.outlineVariant,
-                                  ),
-                                _buildCard(context, myPosts[i]),
-                              ],
-                            ],
-                          ],
-                        ),
                 ),
-              ),
+              ],
             ),
-          ),
           ),
         );
       },

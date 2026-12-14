@@ -158,6 +158,7 @@ class LiquidGlassSurface extends StatelessWidget {
     this.onTap,
     this.tintColor,
     this.borderColor,
+    this.backgroundOpacity,
   });
 
   /// Inner widget displayed inside the glass surface.
@@ -181,22 +182,29 @@ class LiquidGlassSurface extends StatelessWidget {
   /// Optional rim border color override.
   final Color? borderColor;
 
+  /// Optional opacity override for transparent media-overlay glass controls.
+  final double? backgroundOpacity;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final radius = BorderRadius.circular(borderRadius);
 
+    final topAlpha = backgroundOpacity ?? (isDark ? 0.68 : 0.78);
+    final bottomAlpha = backgroundOpacity != null
+        ? (backgroundOpacity! + 0.08).clamp(0.0, 1.0)
+        : (isDark ? 0.80 : 0.64);
     final topColor = tintColor != null
-        ? tintColor!.withValues(alpha: isDark ? 0.68 : 0.78)
+        ? tintColor!.withValues(alpha: topAlpha)
         : (isDark
-            ? const Color(0xFF1A1B22).withValues(alpha: 0.64)
-            : Colors.white.withValues(alpha: 0.78));
+            ? const Color(0xFF1A1B22).withValues(alpha: backgroundOpacity ?? 0.64)
+            : Colors.white.withValues(alpha: backgroundOpacity ?? 0.78));
     final bottomColor = tintColor != null
-        ? tintColor!.withValues(alpha: isDark ? 0.80 : 0.64)
+        ? tintColor!.withValues(alpha: bottomAlpha)
         : (isDark
-            ? const Color(0xFF0A0A0E).withValues(alpha: 0.78)
-            : const Color(0xFFF3F6FC).withValues(alpha: 0.62));
+            ? const Color(0xFF0A0A0E).withValues(alpha: bottomAlpha)
+            : const Color(0xFFF3F6FC).withValues(alpha: bottomAlpha));
     final shadowColor = Colors.black.withValues(alpha: isDark ? 0.68 : 0.08);
 
     final inner =
@@ -289,6 +297,7 @@ class LiquidGlassCircleButton extends StatelessWidget {
     this.iconSize = 20,
     this.iconColor,
     this.size = 44,
+    this.translucentOverlay = false,
   });
 
   /// Icon displayed inside the glass circle.
@@ -309,11 +318,15 @@ class LiquidGlassCircleButton extends StatelessWidget {
   /// Visual circle diameter (minimum tap target stays >= 48dp via Semantics/padding).
   final double size;
 
+  /// Renders extra-translucent smoked Liquid Glass tuned for floating over banners/photos.
+  final bool translucentOverlay;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final fg = iconColor ?? theme.colorScheme.onSurface;
+    final fg = iconColor ??
+        (translucentOverlay ? Colors.white : theme.colorScheme.onSurface);
 
     return Tooltip(
       message: tooltip,
@@ -327,8 +340,14 @@ class LiquidGlassCircleButton extends StatelessWidget {
           child: Center(
             child: LiquidGlassSurface(
               borderRadius: 999,
-              blurSigma: 24,
-              tintColor: isDark ? const Color(0xFF181920) : Colors.white,
+              blurSigma: translucentOverlay ? 20 : 24,
+              tintColor: translucentOverlay
+                  ? const Color(0xFF090A0E)
+                  : (isDark ? const Color(0xFF181920) : Colors.white),
+              backgroundOpacity: translucentOverlay ? 0.42 : null,
+              borderColor: translucentOverlay
+                  ? Colors.white.withValues(alpha: 0.34)
+                  : null,
               onTap: onPressed,
               child: SizedBox(
                 width: size,
