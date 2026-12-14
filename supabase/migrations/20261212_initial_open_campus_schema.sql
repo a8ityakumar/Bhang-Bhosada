@@ -1,4 +1,4 @@
--- Reference copy of the schema applied to Supabase project flepgtpnikjqwjswypwn (open-campus)
+-- Reference copy of the schema applied to Supabase project iauztdmldrdayrkpodqw (campus-connect; migrated from flepgtpnikjqwjswypwn)
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
