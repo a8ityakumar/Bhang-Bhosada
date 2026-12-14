@@ -3,16 +3,33 @@ import 'package:flutter/material.dart';
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
+import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
+import '../../../core/utils/count_formatter.dart';
 import '../../../core/utils/post_actions_helper.dart';
-import '../../../core/widgets/liquid_glass.dart';
+import '../../../core/widgets/role_badge.dart';
+import '../../../core/widgets/underline_tab_bar.dart';
+import '../../../core/widgets/user_avatar.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/post_card.dart';
 import '../../feed/views/post_detail_sheet.dart';
 import '../../profile/views/author_profile_page.dart';
 
-/// Liquid-glass Explore & Search screen for discovering files, media, and communities.
+enum _SearchTab {
+  explore('Explore'),
+  college('College'),
+  accounts('Accounts'),
+  posts('Posts');
+
+  const _SearchTab(this.label);
+
+  final String label;
+}
+
+/// Clean pitch-black Search & Discovery tab modeled after editorial X/Threads search:
+/// back button + pill search bar, `Explore | College | Accounts | Posts` underline tabs,
+/// campus highlights & trending topics, and aligned member/post results.
 class ExplorePage extends StatefulWidget {
   /// Creates an [ExplorePage].
   const ExplorePage({
@@ -22,22 +39,26 @@ class ExplorePage extends StatefulWidget {
     required this.authRepository,
     required this.onEnsureSignedIn,
     this.profileRepository,
+    this.onBackPressed,
   });
 
-  /// Shared feed view model powering search and filter state.
+  /// Shared feed view model powering search and post state.
   final FeedViewModel viewModel;
 
-  /// Repository for post comments and author queries.
+  /// Repository for post comments and detail actions.
   final FeedRepository feedRepository;
 
   /// Repository for auth checks.
   final AuthRepository authRepository;
 
-  /// Prompts the user to sign in when a protected action is tapped.
+  /// Prompts sign-in when a protected action is tapped.
   final Future<bool> Function() onEnsureSignedIn;
 
-  /// Optional repository forwarded to author profiles for follow actions.
+  /// Repository used to load member accounts and follow state.
   final ProfileRepository? profileRepository;
+
+  /// Called when tapping the top-left `<` button with no active search text.
+  final VoidCallback? onBackPressed;
 
   @override
   State<ExplorePage> createState() => _ExplorePageState();
@@ -45,14 +66,15 @@ class ExplorePage extends StatefulWidget {
 
 class _ExplorePageState extends State<ExplorePage> {
   final _searchController = TextEditingController();
+  _SearchTab _selectedTab = _SearchTab.explore;
+  List<AppProfile> _directoryProfiles = const <AppProfile>[];
+  bool _loadingProfiles = false;
 
-  static const List<MediaKind> _browseKinds = <MediaKind>[
-    MediaKind.image,
-    MediaKind.video,
-    MediaKind.document,
-    MediaKind.audio,
-    MediaKind.other,
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadDirectoryProfiles();
+  }
 
   @override
   void dispose() {
@@ -60,20 +82,101 @@ class _ExplorePageState extends State<ExplorePage> {
     super.dispose();
   }
 
-  IconData _iconFor(MediaKind kind) {
-    switch (kind) {
-      case MediaKind.image:
-        return Icons.image_outlined;
-      case MediaKind.video:
-        return Icons.play_circle_outline_rounded;
-      case MediaKind.document:
-        return Icons.description_outlined;
-      case MediaKind.audio:
-        return Icons.graphic_eq_rounded;
-      case MediaKind.text:
-      case MediaKind.other:
-        return Icons.folder_open_rounded;
+  Future<void> _loadDirectoryProfiles() async {
+    final repo = widget.profileRepository;
+    if (repo == null || _loadingProfiles) return;
+    _loadingProfiles = true;
+    try {
+      final profiles = await repo.getAllProfiles(limit: 120);
+      if (mounted) {
+        setState(() => _directoryProfiles = profiles);
+      }
+    } catch (_) {
+      // Keep fallback author profiles derived from loaded feed posts.
+    } finally {
+      _loadingProfiles = false;
     }
+  }
+
+  Future<void> _handleRefresh() async {
+    await Future.wait<void>(<Future<void>>[
+      widget.viewModel.refresh(),
+      _loadDirectoryProfiles(),
+    ]);
+  }
+
+  void _handleBackTap() {
+    if (_searchController.text.isNotEmpty ||
+        widget.viewModel.selectedCampusTag != null) {
+      _searchController.clear();
+      widget.viewModel.clearFilters();
+      FocusManager.instance.primaryFocus?.unfocus();
+      return;
+    }
+    if (_selectedTab != _SearchTab.explore) {
+      setState(() => _selectedTab = _SearchTab.explore);
+      return;
+    }
+    widget.onBackPressed?.call();
+  }
+
+  List<AppProfile> _mergedAccounts() {
+    final byId = <String, AppProfile>{};
+    for (final profile in _directoryProfiles) {
+      byId[profile.id] = profile;
+    }
+    for (final post in widget.viewModel.allPosts) {
+      byId.putIfAbsent(post.author.id, () => post.author);
+    }
+
+    final query = widget.viewModel.searchQuery.trim().toLowerCase();
+    final items = byId.values.where((profile) {
+      if (query.isEmpty) return true;
+      final haystack = <String>[
+        profile.displayName,
+        profile.username ?? '',
+        profile.campusTag,
+        profile.bio,
+      ].join(' ').toLowerCase();
+      return haystack.contains(query);
+    }).toList(growable: false);
+
+    items.sort((a, b) {
+      if (a.isOwner != b.isOwner) return a.isOwner ? -1 : 1;
+      if (a.isStaff != b.isStaff) return a.isStaff ? -1 : 1;
+      return a.primaryLabel
+          .toLowerCase()
+          .compareTo(b.primaryLabel.toLowerCase());
+    });
+    return items;
+  }
+
+  List<Post> _matchingPosts({String? collegeFilter}) {
+    final query = widget.viewModel.searchQuery.trim().toLowerCase();
+    final activeCollege = collegeFilter?.trim().toLowerCase();
+    return widget.viewModel.allPosts.where((post) {
+      if (activeCollege != null &&
+          activeCollege.isNotEmpty &&
+          post.author.campusTag.trim().toLowerCase() != activeCollege) {
+        return false;
+      }
+      if (query.isEmpty) return true;
+      final haystack = <String>[
+        post.caption,
+        post.fileName ?? '',
+        post.author.primaryLabel,
+        post.author.username ?? '',
+        post.author.campusTag,
+      ].join(' ').toLowerCase();
+      return haystack.contains(query);
+    }).toList(growable: false);
+  }
+
+  int _postCountForCollege(String tag) {
+    final lower = tag.trim().toLowerCase();
+    return widget.viewModel.allPosts
+        .where((post) => post.author.campusTag.trim().toLowerCase() == lower)
+        .length;
   }
 
   Future<void> _handleLike(Post post) async {
@@ -97,6 +200,19 @@ class _ExplorePageState extends State<ExplorePage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not update saved state.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _handleToggleFollow(String userId) async {
+    if (!await widget.onEnsureSignedIn() || !mounted) return;
+    try {
+      await widget.viewModel.toggleFollow(userId);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not update follow status.')),
         );
       }
     }
@@ -128,11 +244,11 @@ class _ExplorePageState extends State<ExplorePage> {
     }
   }
 
-  void _openAuthor(Post post) {
+  void _openAuthorProfile(AppProfile author) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => AuthorProfilePage(
-          author: post.author,
+          author: author,
           feedRepository: widget.feedRepository,
           authRepository: widget.authRepository,
           feedViewModel: widget.viewModel,
@@ -143,251 +259,823 @@ class _ExplorePageState extends State<ExplorePage> {
     );
   }
 
+  void _openPostDetail(Post post) {
+    PostDetailSheet.show(
+      context,
+      post: post,
+      feedRepository: widget.feedRepository,
+      authRepository: widget.authRepository,
+      canModerate: widget.viewModel.currentUserIsStaff,
+      onCommentCountDelta: (delta) =>
+          widget.viewModel.incrementCommentCount(post.id, delta),
+    );
+  }
+
+  String _formatAge(DateTime dt) {
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return 'now';
+    if (diff.inHours < 1) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final searchFill =
+        isDark ? const Color(0xFF232327) : const Color(0xFFE9ECF3);
 
     return ListenableBuilder(
       listenable: widget.viewModel,
       builder: (context, _) {
-        final campusTags = widget.viewModel.availableCampusTags;
-        final results = widget.viewModel.posts;
-        final hasActiveFilters = widget.viewModel.selectedFilter != null ||
-            widget.viewModel.selectedCampusTag != null ||
-            widget.viewModel.followingOnly ||
-            widget.viewModel.searchQuery.trim().isNotEmpty;
+        final query = widget.viewModel.searchQuery.trim();
+        final accounts = _mergedAccounts();
+        final allMatchingPosts = _matchingPosts();
+        final collegeTags = widget.viewModel.availableCampusTags;
 
         return Scaffold(
           backgroundColor: Colors.transparent,
-          extendBodyBehindAppBar: true,
-          appBar: LiquidGlassAppBar(
-            title: Semantics(
-              header: true,
-              child: Text(
-                'Search & Explore',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.4,
-                ),
-              ),
-            ),
-            actions: [
-              if (hasActiveFilters)
-                TextButton(
-                  onPressed: () {
-                    _searchController.clear();
-                    widget.viewModel.clearFilters();
-                  },
-                  child: const Text('Clear'),
-                ),
-            ],
-          ),
           body: SafeArea(
             bottom: false,
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 640),
-                child: RefreshIndicator(
-                  onRefresh: widget.viewModel.refresh,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 118),
-                    children: [
-                      LiquidGlassSurface(
-                        borderRadius: 18,
-                        blurSigma: 18,
-                        padding: const EdgeInsets.all(4),
-                        child: TextField(
-                          controller: _searchController,
-                          onChanged: widget.viewModel.setSearchQuery,
-                          decoration: InputDecoration(
-                            labelText: 'Search OpenCampus',
-                            hintText:
-                                'Notes, PDFs, photos, people, or colleges...',
-                            filled: false,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            prefixIcon: const Icon(Icons.search_rounded),
-                            suffixIcon:
-                                widget.viewModel.searchQuery.isNotEmpty
-                                    ? IconButton(
-                                        tooltip: 'Clear search',
-                                        onPressed: () {
-                                          _searchController.clear();
-                                          widget.viewModel.setSearchQuery('');
-                                        },
-                                        icon: const Icon(Icons.close_rounded),
-                                      )
-                                    : null,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 6, 16, 6),
+                      child: Row(
                         children: [
-                          LiquidPillChip(
-                            icon: Icons.public_rounded,
-                            label: 'For You',
-                            selected: !widget.viewModel.followingOnly,
-                            onTap: () => widget.viewModel.setFollowingOnly(false),
+                          IconButton(
+                            tooltip: 'Back to Home',
+                            onPressed: _handleBackTap,
+                            icon: const Icon(
+                              Icons.arrow_back_ios_new_rounded,
+                              size: 20,
+                            ),
                           ),
-                          LiquidPillChip(
-                            icon: Icons.people_outline_rounded,
-                            label: 'Following',
-                            selected: widget.viewModel.followingOnly,
-                            onTap: () async {
-                              if (!widget.viewModel.isSignedIn &&
-                                  !await widget.onEnsureSignedIn()) {
-                                return;
-                              }
-                              widget.viewModel.setFollowingOnly(true);
-                            },
+                          Expanded(
+                            child: Container(
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: searchFill,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: TextField(
+                                controller: _searchController,
+                                onChanged: widget.viewModel.setSearchQuery,
+                                textInputAction: TextInputAction.search,
+                                style: theme.textTheme.bodyMedium,
+                                decoration: InputDecoration(
+                                  hintText: 'Search',
+                                  filled: false,
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    vertical: 11,
+                                  ),
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  prefixIcon: Icon(
+                                    Icons.search_rounded,
+                                    size: 20,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                  suffixIcon: query.isNotEmpty
+                                      ? IconButton(
+                                          tooltip: 'Clear search',
+                                          onPressed: () {
+                                            _searchController.clear();
+                                            widget.viewModel.setSearchQuery('');
+                                          },
+                                          icon: const Icon(
+                                            Icons.close_rounded,
+                                            size: 18,
+                                          ),
+                                        )
+                                      : null,
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 18),
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          'Browse by format',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                    ),
+                    UnderlineTabBar(
+                      labels: _SearchTab.values
+                          .map((t) => t.label)
+                          .toList(growable: false),
+                      selectedIndex: _selectedTab.index,
+                      onSelect: (index) => setState(
+                        () => _selectedTab = _SearchTab.values[index],
+                      ),
+                    ),
+                    Expanded(
+                      child: RefreshIndicator(
+                        onRefresh: _handleRefresh,
+                        child: _buildTabBody(
+                          context,
+                          theme: theme,
+                          query: query,
+                          accounts: accounts,
+                          allMatchingPosts: allMatchingPosts,
+                          collegeTags: collegeTags,
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final kind in _browseKinds)
-                            LiquidPillChip(
-                              icon: _iconFor(kind),
-                              label:
-                                  '${kind.label} (${widget.viewModel.countByKind(kind)})',
-                              selected: widget.viewModel.selectedFilter == kind,
-                              onTap: () => widget.viewModel.setFilter(
-                                widget.viewModel.selectedFilter == kind
-                                    ? null
-                                    : kind,
-                              ),
-                            ),
-                        ],
-                      ),
-                      if (campusTags.isNotEmpty) ...[
-                        const SizedBox(height: 18),
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            'Colleges & Communities',
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final tag in campusTags)
-                              LiquidPillChip(
-                                label: tag,
-                                selected:
-                                    widget.viewModel.selectedCampusTag == tag,
-                                onTap: () => widget.viewModel.setCampusTag(tag),
-                              ),
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              hasActiveFilters
-                                  ? 'Matching Uploads'
-                                  : 'Recent Across OpenCampus',
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            '${results.length}',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      if (results.isEmpty)
-                        LiquidGlassSurface(
-                          borderRadius: 20,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 32,
-                          ),
-                          child: Text(
-                            'No matching posts or files found.',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        )
-                      else
-                        for (var i = 0; i < results.length; i++) ...[
-                          if (i > 0) const SizedBox(height: 12),
-                          PostCard(
-                            post: results[i],
-                            isOwner: widget.viewModel.currentUserId ==
-                                results[i].authorId,
-                            canModerate: widget.viewModel.currentUserIsStaff,
-                            onAuthorTap: () => _openAuthor(results[i]),
-                            onToggleLike: () => _handleLike(results[i]),
-                            onToggleBookmark: () => _handleBookmark(results[i]),
-                            onShare: () => PostActionsHelper.sharePost(
-                              context,
-                              results[i],
-                            ),
-                            onOpenAttachment: () =>
-                                PostActionsHelper.openAttachment(
-                              context,
-                              results[i],
-                            ),
-                            onTogglePin: widget.viewModel.currentUserIsStaff
-                                ? () => _handleTogglePin(results[i])
-                                : null,
-                            onDelete: () => _handleDelete(results[i]),
-                            onOpenComments: () => PostDetailSheet.show(
-                              context,
-                              post: results[i],
-                              feedRepository: widget.feedRepository,
-                              authRepository: widget.authRepository,
-                              canModerate: widget.viewModel.currentUserIsStaff,
-                              onCommentCountDelta: (delta) =>
-                                  widget.viewModel.incrementCommentCount(
-                                results[i].id,
-                                delta,
-                              ),
-                            ),
-                          ),
-                        ],
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _buildTabBody(
+    BuildContext context, {
+    required ThemeData theme,
+    required String query,
+    required List<AppProfile> accounts,
+    required List<Post> allMatchingPosts,
+    required List<String> collegeTags,
+  }) {
+    switch (_selectedTab) {
+      case _SearchTab.explore:
+        if (query.isNotEmpty) {
+          return _buildSearchResultsList(
+            context,
+            theme: theme,
+            accounts: accounts,
+            posts: allMatchingPosts,
+          );
+        }
+        return _buildExploreOverview(
+          context,
+          theme: theme,
+          collegeTags: collegeTags,
+        );
+      case _SearchTab.college:
+        return _buildCollegeTab(
+          context,
+          theme: theme,
+          collegeTags: collegeTags,
+        );
+      case _SearchTab.accounts:
+        return _buildAccountsTab(
+          context,
+          theme: theme,
+          accounts: accounts,
+        );
+      case _SearchTab.posts:
+        return _buildPostsTimeline(
+          context,
+          theme: theme,
+          posts: allMatchingPosts,
+          emptyText: query.isEmpty
+              ? 'No posts shared yet.'
+              : 'No posts match "$query".',
+        );
+    }
+  }
+
+  Widget _buildExploreOverview(
+    BuildContext context, {
+    required ThemeData theme,
+    required List<String> collegeTags,
+  }) {
+    final allPosts = widget.viewModel.allPosts;
+    final highlights = List<Post>.of(allPosts)
+      ..sort((a, b) {
+        if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
+        final scoreA = a.likeCount * 2 + a.commentCount;
+        final scoreB = b.likeCount * 2 + b.commentCount;
+        if (scoreA != scoreB) return scoreB.compareTo(scoreA);
+        return b.createdAt.compareTo(a.createdAt);
+      });
+    final topHighlights = highlights.take(4).toList(growable: false);
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 118),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Semantics(
+            header: true,
+            child: Text(
+              "Today's highlights",
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+              ),
+            ),
+          ),
+        ),
+        if (topHighlights.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+            child: Text(
+              'Recent posts and campus highlights will show up here.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          )
+        else
+          for (final post in topHighlights)
+            _HighlightRow(
+              post: post,
+              ageLabel: _formatAge(post.createdAt),
+              onTap: () => _openPostDetail(post),
+            ),
+        Divider(
+          height: 16,
+          thickness: 0.8,
+          color: theme.colorScheme.outlineVariant,
+        ),
+        if (collegeTags.isNotEmpty)
+          for (final tag in collegeTags)
+            _TrendingTopicRow(
+              eyebrow: 'College · Trending',
+              title: '#${tag.trim()}',
+              subtitle:
+                  '${CountFormatter.compact(_postCountForCollege(tag))} posts',
+              onTap: () {
+                if (widget.viewModel.selectedCampusTag != tag) {
+                  widget.viewModel.setCampusTag(tag);
+                }
+                setState(() => _selectedTab = _SearchTab.college);
+              },
+            ),
+        for (final kind in const <MediaKind>[
+          MediaKind.image,
+          MediaKind.document,
+          MediaKind.video,
+        ])
+          _TrendingTopicRow(
+            eyebrow: 'OpenCampus · Format',
+            title: kind.label,
+            subtitle:
+                '${CountFormatter.compact(widget.viewModel.countByKind(kind))} uploads',
+            onTap: () {
+              setState(() => _selectedTab = _SearchTab.posts);
+            },
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSearchResultsList(
+    BuildContext context, {
+    required ThemeData theme,
+    required List<AppProfile> accounts,
+    required List<Post> posts,
+  }) {
+    if (accounts.isEmpty && posts.isEmpty) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(24, 48, 24, 118),
+        children: [
+          Text(
+            'No matching accounts, colleges, or posts found.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      );
+    }
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 118),
+      children: [
+        if (accounts.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+            child: Text(
+              'Accounts',
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          for (final profile in accounts.take(3))
+            _AccountResultRow(
+              profile: profile,
+              isMe: widget.viewModel.currentUserId == profile.id,
+              isFollowing: widget.viewModel.isFollowing(profile.id),
+              onTap: () => _openAuthorProfile(profile),
+              onToggleFollow: () => _handleToggleFollow(profile.id),
+            ),
+          Divider(
+            height: 1,
+            thickness: 0.8,
+            color: theme.colorScheme.outlineVariant,
+          ),
+        ],
+        for (var i = 0; i < posts.length; i++) ...[
+          if (i > 0)
+            Divider(
+              height: 1,
+              thickness: 0.8,
+              color: theme.colorScheme.outlineVariant,
+            ),
+          _buildPostCard(posts[i]),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildCollegeTab(
+    BuildContext context, {
+    required ThemeData theme,
+    required List<String> collegeTags,
+  }) {
+    final selectedTag = widget.viewModel.selectedCampusTag;
+    final posts = _matchingPosts(collegeFilter: selectedTag);
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 118),
+      children: [
+        if (collegeTags.isNotEmpty) ...[
+          SizedBox(
+            height: 54,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              children: [
+                _CollegeFilterChip(
+                  label: 'All',
+                  selected: selectedTag == null,
+                  onTap: () {
+                    if (selectedTag != null) {
+                      widget.viewModel.setCampusTag(selectedTag);
+                    }
+                  },
+                ),
+                for (final tag in collegeTags) ...[
+                  const SizedBox(width: 8),
+                  _CollegeFilterChip(
+                    label: tag,
+                    selected: selectedTag == tag,
+                    onTap: () => widget.viewModel.setCampusTag(tag),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Divider(
+            height: 1,
+            thickness: 0.8,
+            color: theme.colorScheme.outlineVariant,
+          ),
+        ],
+        if (posts.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+            child: Text(
+              selectedTag == null
+                  ? 'No college posts yet.'
+                  : 'No posts from $selectedTag yet.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          )
+        else
+          for (var i = 0; i < posts.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                thickness: 0.8,
+                color: theme.colorScheme.outlineVariant,
+              ),
+            _buildPostCard(posts[i]),
+          ],
+      ],
+    );
+  }
+
+  Widget _buildAccountsTab(
+    BuildContext context, {
+    required ThemeData theme,
+    required List<AppProfile> accounts,
+  }) {
+    if (accounts.isEmpty) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(24, 48, 24, 118),
+        children: [
+          Text(
+            'No matching accounts found.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      );
+    }
+
+    return ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 118),
+      itemCount: accounts.length,
+      separatorBuilder: (_, __) => Divider(
+        height: 1,
+        thickness: 0.8,
+        color: theme.colorScheme.outlineVariant,
+      ),
+      itemBuilder: (context, index) {
+        final profile = accounts[index];
+        return _AccountResultRow(
+          profile: profile,
+          isMe: widget.viewModel.currentUserId == profile.id,
+          isFollowing: widget.viewModel.isFollowing(profile.id),
+          onTap: () => _openAuthorProfile(profile),
+          onToggleFollow: () => _handleToggleFollow(profile.id),
+        );
+      },
+    );
+  }
+
+  Widget _buildPostsTimeline(
+    BuildContext context, {
+    required ThemeData theme,
+    required List<Post> posts,
+    required String emptyText,
+  }) {
+    if (posts.isEmpty) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(24, 48, 24, 118),
+        children: [
+          Text(
+            emptyText,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      );
+    }
+
+    return ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 118),
+      itemCount: posts.length,
+      separatorBuilder: (_, __) => Divider(
+        height: 1,
+        thickness: 0.8,
+        color: theme.colorScheme.outlineVariant,
+      ),
+      itemBuilder: (context, index) => _buildPostCard(posts[index]),
+    );
+  }
+
+  Widget _buildPostCard(Post post) {
+    final canModerate = widget.viewModel.currentUserIsStaff;
+    return PostCard(
+      post: post,
+      flatTimeline: true,
+      isOwner: widget.viewModel.currentUserId == post.authorId,
+      canModerate: canModerate,
+      onAuthorTap: () => _openAuthorProfile(post.author),
+      onToggleLike: () => _handleLike(post),
+      onToggleBookmark: () => _handleBookmark(post),
+      onShare: () => PostActionsHelper.sharePost(context, post),
+      onOpenAttachment: () => PostActionsHelper.openAttachment(context, post),
+      onTogglePin: canModerate ? () => _handleTogglePin(post) : null,
+      onDelete: () => _handleDelete(post),
+      onOpenComments: () => _openPostDetail(post),
+    );
+  }
+}
+
+class _HighlightRow extends StatelessWidget {
+  const _HighlightRow({
+    required this.post,
+    required this.ageLabel,
+    required this.onTap,
+  });
+
+  final Post post;
+  final String ageLabel;
+  final VoidCallback onTap;
+
+  IconData _iconFor(MediaKind kind) {
+    switch (kind) {
+      case MediaKind.image:
+        return Icons.image_outlined;
+      case MediaKind.video:
+        return Icons.play_circle_outline_rounded;
+      case MediaKind.document:
+        return Icons.description_outlined;
+      case MediaKind.audio:
+        return Icons.graphic_eq_rounded;
+      case MediaKind.text:
+      case MediaKind.other:
+        return Icons.notes_rounded;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final headline = post.caption.trim().isNotEmpty
+        ? post.caption.trim()
+        : (post.fileName?.trim().isNotEmpty == true
+            ? post.fileName!.trim()
+            : 'Shared by ${post.author.handleLabel}');
+    final campus = post.author.campusTag.trim();
+    final metaParts = <String>[
+      ageLabel,
+      if (campus.isNotEmpty) campus,
+      '${CountFormatter.compact(post.likeCount)} likes',
+    ];
+    final hasImage =
+        post.mediaKind == MediaKind.image && (post.mediaUrl ?? '').isNotEmpty;
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    headline,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      height: 1.3,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      UserAvatar(
+                        name: post.author.primaryLabel,
+                        avatarUrl: post.author.avatarUrl,
+                        radius: 10,
+                        decorative: true,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          metaParts.join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            if (hasImage || post.mediaKind != MediaKind.text) ...[
+              const SizedBox(width: 14),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  width: 62,
+                  height: 62,
+                  color: scheme.surfaceContainerHigh,
+                  child: hasImage
+                      ? Image.network(
+                          post.mediaUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Icon(
+                            _iconFor(post.mediaKind),
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        )
+                      : Icon(
+                          _iconFor(post.mediaKind),
+                          color: scheme.onSurfaceVariant,
+                        ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TrendingTopicRow extends StatelessWidget {
+  const _TrendingTopicRow({
+    required this.eyebrow,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final String eyebrow;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    eyebrow,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.more_vert_rounded,
+              size: 18,
+              color: scheme.onSurfaceVariant,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountResultRow extends StatelessWidget {
+  const _AccountResultRow({
+    required this.profile,
+    required this.isMe,
+    required this.isFollowing,
+    required this.onTap,
+    required this.onToggleFollow,
+  });
+
+  final AppProfile profile;
+  final bool isMe;
+  final bool isFollowing;
+  final VoidCallback onTap;
+  final VoidCallback onToggleFollow;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final subParts = <String>[
+      profile.handleLabel,
+      if (profile.campusTag.trim().isNotEmpty) profile.campusTag.trim(),
+    ];
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            UserAvatar(
+              name: profile.primaryLabel,
+              avatarUrl: profile.avatarUrl,
+              radius: 22,
+              decorative: true,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          profile.primaryLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      if (profile.hasBadge) ...[
+                        const SizedBox(width: 5),
+                        RoleBadge(profile: profile, compact: true),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subParts.join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (!isMe) ...[
+              const SizedBox(width: 10),
+              isFollowing
+                  ? OutlinedButton(
+                      onPressed: onToggleFollow,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: const Text('Following'),
+                    )
+                  : FilledButton(
+                      onPressed: onToggleFollow,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: const Text('Follow'),
+                    ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CollegeFilterChip extends StatelessWidget {
+  const _CollegeFilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onTap(),
+      selectedColor: scheme.primary,
+      labelStyle: theme.textTheme.labelMedium?.copyWith(
+        fontWeight: FontWeight.w700,
+        color: selected ? scheme.onPrimary : scheme.onSurface,
+      ),
+      backgroundColor: scheme.surfaceContainerHigh,
+      side: BorderSide(color: scheme.outlineVariant),
+      shape: const StadiumBorder(),
+      showCheckmark: false,
     );
   }
 }

@@ -63,11 +63,6 @@ class _HomeShellState extends State<HomeShell> {
       icon: Icons.search_rounded,
       selectedIcon: Icons.search_rounded,
     ),
-    DockDestination(
-      label: 'Space',
-      icon: Icons.person_outline_rounded,
-      selectedIcon: Icons.person_rounded,
-    ),
   ];
 
   @override
@@ -188,6 +183,20 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  void _openAccountPage() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ProfilePage(
+          authRepository: widget.authRepository,
+          profileRepository: widget.profileRepository,
+          feedRepository: widget.feedRepository,
+          feedViewModel: _feedViewModel,
+          accountRepository: widget.accountRepository,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
@@ -197,7 +206,7 @@ class _HomeShellState extends State<HomeShell> {
         authRepository: widget.authRepository,
         profileRepository: widget.profileRepository,
         onEnsureSignedIn: _ensureSignedIn,
-        onOpenProfileTab: () => _selectTab(2),
+        onOpenProfileTab: _openAccountPage,
         onLongPressAccount:
             widget.accountRepository != null ? _openAccountSwitcher : null,
         onCreateTap: _openCreateComposer,
@@ -208,13 +217,7 @@ class _HomeShellState extends State<HomeShell> {
         authRepository: widget.authRepository,
         profileRepository: widget.profileRepository,
         onEnsureSignedIn: _ensureSignedIn,
-      ),
-      ProfilePage(
-        authRepository: widget.authRepository,
-        profileRepository: widget.profileRepository,
-        feedRepository: widget.feedRepository,
-        feedViewModel: _feedViewModel,
-        accountRepository: widget.accountRepository,
+        onBackPressed: () => _selectTab(0),
       ),
     ];
 

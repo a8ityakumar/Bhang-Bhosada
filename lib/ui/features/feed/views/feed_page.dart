@@ -11,6 +11,7 @@ import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/liquid_glass.dart';
+import '../../../core/widgets/underline_tab_bar.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../profile/views/author_profile_page.dart';
 import '../../profile/views/profile_header_widgets.dart';
@@ -481,9 +482,14 @@ class _FeedPageState extends State<FeedPage> {
                         ],
                       ),
                     ),
-                    _HomeUnderlineTabs(
-                      selected: _selectedTab,
-                      onSelect: (tab) => setState(() => _selectedTab = tab),
+                    UnderlineTabBar(
+                      labels: _HomeTabKind.values
+                          .map((tab) => tab.label)
+                          .toList(growable: false),
+                      selectedIndex: _selectedTab.index,
+                      onSelect: (index) => setState(
+                        () => _selectedTab = _HomeTabKind.values[index],
+                      ),
                     ),
                     Expanded(
                       child: RefreshIndicator(
@@ -776,79 +782,6 @@ class _NotificationRow extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _HomeUnderlineTabs extends StatelessWidget {
-  const _HomeUnderlineTabs({
-    required this.selected,
-    required this.onSelect,
-  });
-
-  final _HomeTabKind selected;
-  final ValueChanged<_HomeTabKind> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: theme.colorScheme.outlineVariant,
-            width: 0.8,
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          for (final tab in _HomeTabKind.values)
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: tab == selected,
-                excludeSemantics: true,
-                label: tab.label,
-                child: InkWell(
-                  onTap: () => onSelect(tab),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Text(
-                            tab.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: tab == selected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: tab == selected
-                                  ? theme.colorScheme.onSurface
-                                  : theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeOutCubic,
-                          height: 2,
-                          width: tab == selected ? 58 : 0,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
       ),
     );
   }

@@ -88,10 +88,20 @@ class _ProfilePageState extends State<ProfilePage> {
       if (mounted) {
         await _viewModel.load();
         await widget.feedViewModel.refresh(silent: true);
+        if (mounted &&
+            !widget.authRepository.isSignedIn &&
+            Navigator.of(context).canPop()) {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        }
       }
       return;
     }
     await _viewModel.signOut();
+    if (mounted &&
+        !widget.authRepository.isSignedIn &&
+        Navigator.of(context).canPop()) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
   }
 
   Future<void> _openAdminConsole() async {
@@ -374,6 +384,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ],
             ),
           ),
+          ),
         );
       },
     );
@@ -391,26 +402,37 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final canPop = Navigator.of(context).canPop();
+    final backButton = canPop
+        ? IconButton(
+            tooltip: 'Back',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          )
+        : null;
 
     return ListenableBuilder(
       listenable: _viewModel,
       builder: (context, _) {
         if (!_viewModel.isSignedIn) {
-          return Scaffold(
-            backgroundColor: Colors.transparent,
-            extendBodyBehindAppBar: true,
-            appBar: LiquidGlassAppBar(
-              title: Semantics(
-                header: true,
-                child: Text(
-                  'Space',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.4,
+          return LiquidBackground(
+            child: Scaffold(
+              backgroundColor: Colors.transparent,
+              extendBodyBehindAppBar: true,
+              appBar: LiquidGlassAppBar(
+                centerTitle: canPop,
+                leading: backButton,
+                title: Semantics(
+                  header: true,
+                  child: Text(
+                    'Space',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                    ),
                   ),
                 ),
               ),
-            ),
             body: SafeArea(
               child: Center(
                 child: ConstrainedBox(
@@ -469,6 +491,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               ),
             ),
+            ),
           );
         }
 
@@ -476,12 +499,14 @@ class _ProfilePageState extends State<ProfilePage> {
             const AppProfile(id: 'me', displayName: 'Member');
         final myPosts = _viewModel.myPosts;
 
-        return Scaffold(
-          backgroundColor: Colors.transparent,
-          extendBodyBehindAppBar: true,
-          appBar: LiquidGlassAppBar(
-            centerTitle: true,
-            title: Semantics(
+        return LiquidBackground(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            extendBodyBehindAppBar: true,
+            appBar: LiquidGlassAppBar(
+              centerTitle: true,
+              leading: backButton,
+              title: Semantics(
               header: true,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -586,6 +611,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               ),
             ),
+          ),
           ),
         );
       },

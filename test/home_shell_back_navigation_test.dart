@@ -77,6 +77,10 @@ class _FakeProfileRepository extends Fake implements ProfileRepository {
       String userId) async {
     return (followers: 10, following: 4);
   }
+
+  @override
+  Future<List<AppProfile>> getAllProfiles({int limit = 100}) async =>
+      const <AppProfile>[_me, _creator];
 }
 
 class _FakeFeedRepository extends Fake implements FeedRepository {
@@ -199,17 +203,20 @@ void main() {
     expect(find.text('Do you want to leave the app?'), findsNothing);
     expect(exitAppCalled, isFalse);
 
-    // 3. Switch to Accounts / Space tab -> Back returns to Home tab.
-    await tester.tap(
+    // 3. Dock has no Account/Space button; tapping top-right DP opens ProfilePage -> Back returns to Home.
+    expect(
       find.descendant(
         of: find.byType(FloatingPillDock),
         matching: find.bySemanticsLabel('Space'),
       ),
+      findsNothing,
     );
+    await tester.tap(find.byKey(const Key('feed-account-dp-button')));
     await tester.pumpAndSettle();
     expect(find.byType(ProfilePage), findsOneWidget);
 
     await _pressSystemBack(tester);
+    expect(find.byType(ProfilePage), findsNothing);
     expect(find.byType(FeedPage), findsOneWidget);
     expect(find.text('Do you want to leave the app?'), findsNothing);
     expect(exitAppCalled, isFalse);
