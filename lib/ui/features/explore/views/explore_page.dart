@@ -318,7 +318,7 @@ class _ExplorePageState extends State<ExplorePage> {
                           ),
                           Expanded(
                             child: Container(
-                              height: 44,
+                              height: 48,
                               decoration: BoxDecoration(
                                 color: searchFill,
                                 borderRadius: BorderRadius.circular(999),
@@ -333,7 +333,7 @@ class _ExplorePageState extends State<ExplorePage> {
                                   filled: false,
                                   isDense: true,
                                   contentPadding: const EdgeInsets.symmetric(
-                                    vertical: 11,
+                                    vertical: 13,
                                   ),
                                   border: InputBorder.none,
                                   enabledBorder: InputBorder.none,
