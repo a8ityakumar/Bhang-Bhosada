@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../data/repositories/account_repository.dart';
 import '../../../../data/repositories/auth_repository.dart';
@@ -23,6 +24,7 @@ class HomeShell extends StatefulWidget {
     required this.profileRepository,
     required this.feedRepository,
     this.accountRepository,
+    this.onExitApp,
   });
 
   /// Repository managing auth sessions.
@@ -37,6 +39,9 @@ class HomeShell extends StatefulWidget {
   /// Repository managing saved multi-account sessions on this device.
   final AccountRepository? accountRepository;
 
+  /// Optional override invoked when the user confirms exiting the app.
+  final VoidCallback? onExitApp;
+
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
@@ -45,6 +50,7 @@ class _HomeShellState extends State<HomeShell> {
   late final FeedViewModel _feedViewModel;
   late final PageController _pageController;
   int _selectedIndex = 0;
+  bool _isExitDialogOpen = false;
 
   static const List<DockDestination> _destinations = <DockDestination>[
     DockDestination(
@@ -129,6 +135,59 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  Future<void> _handleBackPressed() async {
+    if (_isExitDialogOpen) return;
+
+    if (_selectedIndex != 0) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      _selectTab(0);
+      return;
+    }
+
+    await _confirmExitApp();
+  }
+
+  Future<void> _confirmExitApp() async {
+    if (_isExitDialogOpen || !mounted) return;
+    _isExitDialogOpen = true;
+    try {
+      final shouldLeave = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) {
+          final scheme = Theme.of(dialogContext).colorScheme;
+          return AlertDialog(
+            backgroundColor: scheme.surfaceContainerHigh,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(color: scheme.outlineVariant),
+            ),
+            title: const Text('Leave OpenCampus?'),
+            content: const Text('Do you want to leave the app?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('No'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Yes'),
+              ),
+            ],
+          );
+        },
+      );
+      if (shouldLeave == true && mounted) {
+        if (widget.onExitApp != null) {
+          widget.onExitApp!();
+        } else {
+          await SystemNavigator.pop(animated: true);
+        }
+      }
+    } finally {
+      _isExitDialogOpen = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
@@ -159,32 +218,39 @@ class _HomeShellState extends State<HomeShell> {
       ),
     ];
 
-    return Scaffold(
-      extendBody: true,
-      body: LiquidBackground(
-        child: Stack(
-          children: [
-            PageView(
-              controller: _pageController,
-              onPageChanged: (index) {
-                if (_selectedIndex != index) {
-                  setState(() => _selectedIndex = index);
-                }
-              },
-              children: pages,
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: FloatingPillDock(
-                destinations: _destinations,
-                selectedIndex: _selectedIndex,
-                onSelect: _selectTab,
-                onCreateTap: _openCreateComposer,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _handleBackPressed();
+      },
+      child: Scaffold(
+        extendBody: true,
+        body: LiquidBackground(
+          child: Stack(
+            children: [
+              PageView(
+                controller: _pageController,
+                onPageChanged: (index) {
+                  if (_selectedIndex != index) {
+                    setState(() => _selectedIndex = index);
+                  }
+                },
+                children: pages,
               ),
-            ),
-          ],
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: FloatingPillDock(
+                  destinations: _destinations,
+                  selectedIndex: _selectedIndex,
+                  onSelect: _selectTab,
+                  onCreateTap: _openCreateComposer,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
