@@ -285,42 +285,51 @@ class ProfileBannerHeader extends StatelessWidget {
                 ),
               ],
               if (profile.websiteUrl.trim().isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Semantics(
-                  link: true,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () =>
-                        _openProfileWebsite(context, profile.websiteUrl),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.link_rounded,
-                            size: 16,
-                            color: scheme.secondary,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              profile.websiteUrl.trim(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
+                const SizedBox(height: 6),
+                SizedBox(
+                  height: 24,
+                  child: OverflowBox(
+                    alignment: Alignment.centerLeft,
+                    minHeight: 48,
+                    maxHeight: 48,
+                    child: Semantics(
+                      link: true,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () =>
+                            _openProfileWebsite(context, profile.websiteUrl),
+                        child: SizedBox(
+                          height: 48,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.link_rounded,
+                                size: 15,
                                 color: scheme.secondary,
-                                fontWeight: FontWeight.w700,
                               ),
-                            ),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  profile.websiteUrl.trim(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.secondary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ],
-              const SizedBox(height: 16),
+                const SizedBox(height: 13),
+              ] else
+                const SizedBox(height: 16),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [

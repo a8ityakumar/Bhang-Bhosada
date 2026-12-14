@@ -274,6 +274,7 @@ void main() {
         username: 'a8ityakumar',
         campusTag: '18, Ghaziabad, ABESIT',
         bio: "I'm a software developer\n• Building OpenCampus\n• Minimal UI",
+        websiteUrl: 'github.com/a8ityakumar',
         role: ProfileRole.owner,
         isVerified: true,
       );
@@ -313,6 +314,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Add banner'), findsOneWidget);
+      expect(find.text('github.com/a8ityakumar'), findsOneWidget);
       expect(
         tester
             .getRect(
