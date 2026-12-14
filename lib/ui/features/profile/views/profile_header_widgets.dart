@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -8,7 +6,7 @@ import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/count_formatter.dart';
 import '../../../../core/utils/media_url_helper.dart';
-import '../../../core/widgets/liquid_glass.dart';
+import '../../../core/widgets/frosted_glass.dart';
 import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/user_avatar.dart';
 
@@ -148,69 +146,50 @@ class ProfileBannerHeader extends StatelessWidget {
                           Positioned(
                             bottom: 10,
                             right: 16,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: BackdropFilter(
-                                filter: ImageFilter.blur(
-                                  sigmaX: 16,
-                                  sigmaY: 16,
-                                ),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                      colors: <Color>[
-                                        const Color(0xFF1F2028)
-                                            .withValues(alpha: 0.64),
-                                        Colors.black.withValues(alpha: 0.72),
+                            child: FrostedGlassSurface(
+                              borderRadius: 12,
+                              blurSigma: 12,
+                              tintColor: const Color(0xFF0C0D10),
+                              backgroundOpacity: 0.38,
+                              borderColor:
+                                  Colors.white.withValues(alpha: 0.20),
+                              showShadow: false,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              child: bannerBusy
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 1.8,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.photo_library_outlined,
+                                          size: 15,
+                                          color: Colors.white,
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          isOwnProfile
+                                              ? (hasBanner
+                                                  ? 'Banner'
+                                                  : 'Add banner')
+                                              : '1',
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
                                       ],
                                     ),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.28,
-                                      ),
-                                    ),
-                                  ),
-                                  child: bannerBusy
-                                      ? const SizedBox(
-                                          width: 14,
-                                          height: 14,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 1.8,
-                                            color: Colors.white,
-                                          ),
-                                        )
-                                      : Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            const Icon(
-                                              Icons.photo_library_outlined,
-                                              size: 15,
-                                              color: Colors.white,
-                                            ),
-                                            const SizedBox(width: 5),
-                                            Text(
-                                              isOwnProfile
-                                                  ? (hasBanner
-                                                      ? 'Banner'
-                                                      : 'Add banner')
-                                                  : '1',
-                                              style: theme.textTheme.labelSmall
-                                                  ?.copyWith(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                ),
-                              ),
                             ),
                           ),
                       ],
@@ -359,12 +338,13 @@ class ProfileBannerHeader extends StatelessWidget {
                             button: true,
                             excludeSemantics: true,
                             label: 'Edit',
-                            child: LiquidGlassSurface(
+                            child: FrostedGlassSurface(
                               borderRadius: 999,
-                              blurSigma: 24,
+                              blurSigma: 14,
                               tintColor: isDark
-                                  ? const Color(0xFF232530)
+                                  ? const Color(0xFF1B1C22)
                                   : Colors.white,
+                              showShadow: false,
                               onTap: onPrimaryAction,
                               child: SizedBox(
                                 height: 48,
@@ -399,12 +379,13 @@ class ProfileBannerHeader extends StatelessWidget {
                                 button: true,
                                 excludeSemantics: true,
                                 label: 'Following',
-                                child: LiquidGlassSurface(
+                                child: FrostedGlassSurface(
                                   borderRadius: 999,
-                                  blurSigma: 24,
+                                  blurSigma: 14,
                                   tintColor: isDark
-                                      ? const Color(0xFF1F2028)
+                                      ? const Color(0xFF1B1C22)
                                       : Colors.white,
+                                  showShadow: false,
                                   onTap: followBusy ? null : onPrimaryAction,
                                   child: SizedBox(
                                     height: 48,
@@ -563,7 +544,7 @@ class _CompactFollowStat extends StatelessWidget {
   }
 }
 
-/// Minimal frosted liquid-glass hero card for a member's Space or public profile.
+/// Minimal frosted-glass hero card for a member's Space or public profile.
 class CampusProfileHeroCard extends StatelessWidget {
   /// Creates a [CampusProfileHeroCard].
   const CampusProfileHeroCard({
@@ -634,9 +615,9 @@ class CampusProfileHeroCard extends StatelessWidget {
         profile.username!.trim().isNotEmpty &&
         profile.displayName.trim().isNotEmpty;
 
-    return LiquidGlassSurface(
-      borderRadius: 28,
-      blurSigma: 24,
+    return FrostedGlassSurface(
+      borderRadius: 24,
+      blurSigma: 16,
       padding: const EdgeInsets.all(22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -982,9 +963,10 @@ class ProfileSegmentBar extends StatelessWidget {
     final activeFg = theme.colorScheme.onPrimary;
     final inactiveFg = theme.colorScheme.onSurfaceVariant;
 
-    return LiquidGlassSurface(
+    return FrostedGlassSurface(
       borderRadius: 24,
-      blurSigma: 20,
+      blurSigma: 14,
+      showShadow: false,
       padding: const EdgeInsets.all(4),
       child: Row(
         children: [
@@ -1001,7 +983,10 @@ class ProfileSegmentBar extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                     onTap: () => onSelect(i),
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
+                      duration: frostedMotionDuration(
+                        context,
+                        const Duration(milliseconds: 220),
+                      ),
                       curve: Curves.easeOutCubic,
                       constraints: const BoxConstraints(minHeight: 48),
                       alignment: Alignment.center,
@@ -1032,7 +1017,7 @@ class ProfileSegmentBar extends StatelessWidget {
   }
 }
 
-/// Airy 2-column Liquid Glass card mosaic for browsing uploaded photos and files.
+/// Airy 2-column Frosted Glass card mosaic for browsing uploaded photos and files.
 class MediaMosaicGrid extends StatelessWidget {
   /// Creates a [MediaMosaicGrid].
   const MediaMosaicGrid({
@@ -1102,9 +1087,10 @@ class MediaMosaicGrid extends StatelessWidget {
           button: true,
           excludeSemantics: true,
           label: 'Open ${post.mediaKind.label}: $title',
-          child: LiquidGlassSurface(
-            borderRadius: 20,
-            blurSigma: 16,
+          child: FrostedGlassSurface(
+            borderRadius: 18,
+            blurSigma: 14,
+            showShadow: false,
             padding: EdgeInsets.zero,
             onTap: () => onTapPost(post),
             child: previewUrl != null
@@ -1273,12 +1259,14 @@ class FollowListSheet extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => FollowListSheet(
-        title: title,
-        futureProfiles: futureProfiles,
-        onSelectProfile: onSelectProfile,
-        totalCount: totalCount,
+      backgroundColor: Colors.transparent,
+      builder: (_) => FrostedGlassSheet(
+        child: FollowListSheet(
+          title: title,
+          futureProfiles: futureProfiles,
+          onSelectProfile: onSelectProfile,
+          totalCount: totalCount,
+        ),
       ),
     );
   }
@@ -1354,9 +1342,10 @@ class FollowListSheet extends StatelessWidget {
                   separatorBuilder: (_, __) => const SizedBox(height: 4),
                   itemBuilder: (context, index) {
                     final member = profiles[index];
-                    return LiquidGlassSurface(
+                    return FrostedGlassSurface(
                       borderRadius: 16,
                       blurSigma: 12,
+                      showShadow: false,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 4,

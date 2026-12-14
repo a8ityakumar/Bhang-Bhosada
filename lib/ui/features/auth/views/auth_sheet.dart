@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../data/repositories/auth_repository.dart';
-import '../../../core/widgets/liquid_glass.dart';
+import '../../../core/widgets/frosted_glass.dart';
 import '../view_models/auth_view_model.dart';
 
 /// Modal bottom sheet allowing anyone to sign in or create an account.
@@ -22,7 +22,7 @@ class AuthSheet extends StatefulWidget {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => LiquidGlassSheet(
+      builder: (_) => FrostedGlassSheet(
         child: AuthSheet(authRepository: authRepository),
       ),
     );

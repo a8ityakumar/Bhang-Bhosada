@@ -5,7 +5,7 @@ import '../../../../data/repositories/feed_repository.dart';
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/widgets/file_attachment_card.dart';
-import '../../../core/widgets/liquid_glass.dart';
+import '../../../core/widgets/frosted_glass.dart';
 import '../../auth/views/auth_sheet.dart';
 import '../view_models/composer_view_model.dart';
 
@@ -103,9 +103,10 @@ class _UploadPageState extends State<UploadPage> {
                   ),
                   const SizedBox(height: 16),
                   if (attachment == null)
-                    LiquidGlassSurface(
+                    FrostedGlassSurface(
                       borderRadius: 20,
-                      blurSigma: 24,
+                      blurSigma: 16,
+                      showShadow: false,
                       onTap: _viewModel.isUploading
                           ? null
                           : _viewModel.pickAnyFile,

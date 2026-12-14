@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'frosted_glass.dart';
+
 /// Crisp X/Threads-style horizontal underline tab bar on OLED black or editorial light surfaces.
 class UnderlineTabBar extends StatelessWidget {
   /// Creates an [UnderlineTabBar].
@@ -68,7 +70,10 @@ class UnderlineTabBar extends StatelessWidget {
                           ),
                         ),
                         AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
+                          duration: frostedMotionDuration(
+                            context,
+                            const Duration(milliseconds: 220),
+                          ),
                           curve: Curves.easeOutCubic,
                           height: 2,
                           width: i == selectedIndex ? 58 : 0,

@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../domain/models/media_kind.dart';
-import 'liquid_glass.dart';
+import 'frosted_glass.dart';
 
-/// Liquid-glass attachment card for videos, audio, PDFs, notes, and any file.
+/// Frosted-glass attachment card for videos, audio, PDFs, notes, and any file.
 class FileAttachmentCard extends StatelessWidget {
   /// Creates a [FileAttachmentCard].
   const FileAttachmentCard({
@@ -159,9 +159,10 @@ class FileAttachmentCard extends StatelessWidget {
       ),
     );
 
-    final card = LiquidGlassSurface(
+    final card = FrostedGlassSurface(
       borderRadius: 16,
-      blurSigma: 20,
+      blurSigma: 14,
+      showShadow: false,
       onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
@@ -185,10 +186,12 @@ class FileAttachmentCard extends StatelessWidget {
       button: true,
       excludeSemantics: true,
       label: 'Play video $fileName, ${metaParts.join(', ')}',
-      child: LiquidGlassSurface(
+      child: FrostedGlassSurface(
         borderRadius: 18,
-        blurSigma: 24,
-        tintColor: const Color(0xFF101116),
+        blurSigma: 14,
+        tintColor: const Color(0xFF121316),
+        backgroundOpacity: 0.62,
+        showShadow: false,
         onTap: onTap,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
         child: Row(
@@ -197,17 +200,10 @@ class FileAttachmentCard extends StatelessWidget {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: <Color>[
-                    Colors.white.withValues(alpha: 0.24),
-                    Colors.white.withValues(alpha: 0.08),
-                  ],
-                ),
+                color: Colors.white.withValues(alpha: 0.14),
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.34),
+                  color: Colors.white.withValues(alpha: 0.24),
                 ),
               ),
               child: const Icon(

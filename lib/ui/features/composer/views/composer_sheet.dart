@@ -4,7 +4,7 @@ import '../../../../data/repositories/feed_repository.dart';
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/widgets/file_attachment_card.dart';
-import '../../../core/widgets/liquid_glass.dart';
+import '../../../core/widgets/frosted_glass.dart';
 import '../view_models/composer_view_model.dart';
 
 /// Minimal modal sheet for composing text posts and uploading any file.
@@ -43,7 +43,7 @@ class ComposerSheet extends StatefulWidget {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => LiquidGlassSheet(
+      builder: (_) => FrostedGlassSheet(
         child: ComposerSheet(
           feedRepository: feedRepository,
           initialPickAnyFile: initialPickAnyFile,

@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -8,7 +6,7 @@ import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/count_formatter.dart';
 import '../../../core/widgets/file_attachment_card.dart';
-import '../../../core/widgets/liquid_glass.dart';
+import '../../../core/widgets/frosted_glass.dart';
 import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/user_avatar.dart';
 
@@ -291,48 +289,36 @@ class PostCard extends StatelessWidget {
                                 Positioned(
                                   top: 10,
                                   right: 10,
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: BackdropFilter(
-                                      filter: ImageFilter.blur(
-                                        sigmaX: 14,
-                                        sigmaY: 14,
-                                      ),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 9,
-                                          vertical: 5,
+                                  child: FrostedGlassSurface(
+                                    borderRadius: 12,
+                                    blurSigma: 12,
+                                    tintColor: const Color(0xFF0C0D10),
+                                    backgroundOpacity: 0.40,
+                                    borderColor:
+                                        Colors.white.withValues(alpha: 0.20),
+                                    showShadow: false,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 9,
+                                      vertical: 5,
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.photo_library_outlined,
+                                          size: 13,
+                                          color: Colors.white,
                                         ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.black
-                                              .withValues(alpha: 0.56),
-                                          borderRadius:
-                                              BorderRadius.circular(12),
-                                          border: Border.all(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.26),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          '1',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.white,
                                           ),
                                         ),
-                                        child: const Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              Icons.photo_library_outlined,
-                                              size: 13,
-                                              color: Colors.white,
-                                            ),
-                                            SizedBox(width: 4),
-                                            Text(
-                                              '1',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w700,
-                                                color: Colors.white,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
+                                      ],
                                     ),
                                   ),
                                 ),
@@ -429,9 +415,9 @@ class PostCard extends StatelessWidget {
       );
     }
 
-    return LiquidGlassSurface(
+    return FrostedGlassSurface(
       borderRadius: 24,
-      blurSigma: 20,
+      blurSigma: 16,
       onTap: onOpenComments,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: bodyIndent,
@@ -549,74 +535,55 @@ class _VideoThumbnailCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  ClipOval(
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                      child: Container(
-                        width: 54,
-                        height: 54,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: <Color>[
-                              Colors.white.withValues(alpha: 0.24),
-                              Colors.black.withValues(alpha: 0.56),
-                            ],
-                          ),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.42),
-                            width: 1.2,
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.play_arrow_rounded,
-                          color: Colors.white,
-                          size: 32,
-                        ),
+                  FrostedGlassSurface(
+                    borderRadius: 999,
+                    blurSigma: 12,
+                    tintColor: const Color(0xFF0C0D10),
+                    backgroundOpacity: 0.36,
+                    borderColor: Colors.white.withValues(alpha: 0.24),
+                    showShadow: false,
+                    child: const SizedBox(
+                      width: 54,
+                      height: 54,
+                      child: Icon(
+                        Icons.play_arrow_rounded,
+                        color: Colors.white,
+                        size: 32,
                       ),
                     ),
                   ),
                   Positioned(
                     left: 10,
                     bottom: 10,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 4,
+                    child: FrostedGlassSurface(
+                      borderRadius: 12,
+                      blurSigma: 12,
+                      tintColor: const Color(0xFF0C0D10),
+                      backgroundOpacity: 0.40,
+                      borderColor: Colors.white.withValues(alpha: 0.20),
+                      showShadow: false,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.videocam_rounded,
+                            size: 13,
+                            color: Colors.white,
                           ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.56),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.24),
+                          const SizedBox(width: 5),
+                          Text(
+                            meta,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
                             ),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.videocam_rounded,
-                                size: 13,
-                                color: Colors.white,
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                meta,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        ],
                       ),
                     ),
                   ),

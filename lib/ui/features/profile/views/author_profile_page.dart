@@ -7,7 +7,7 @@ import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
-import '../../../core/widgets/liquid_glass.dart';
+import '../../../core/widgets/frosted_glass.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/post_card.dart';
 import '../../feed/views/post_detail_sheet.dart';
@@ -16,7 +16,7 @@ import 'admin_console_sheet.dart';
 import 'edit_profile_sheet.dart';
 import 'profile_header_widgets.dart';
 
-/// Minimal Liquid Glass member profile with Follow / Unfollow and segmented uploads.
+/// Minimal Frosted Glass member profile with Follow / Unfollow and segmented uploads.
 class AuthorProfilePage extends StatefulWidget {
   /// Creates an [AuthorProfilePage].
   const AuthorProfilePage({
@@ -324,7 +324,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
             .toList(growable: false);
         final isFollowing = widget.feedViewModel.isFollowing(profile.id);
 
-        return LiquidBackground(
+        return FrostedBackdrop(
           child: Scaffold(
             backgroundColor: Colors.transparent,
             body: Stack(
@@ -415,7 +415,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                           padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
                           child: Row(
                             children: [
-                              LiquidGlassCircleButton(
+                              FrostedGlassCircleButton(
                                 tooltip: 'Back',
                                 icon: Icons.arrow_back_ios_new_rounded,
                                 translucentOverlay: true,
@@ -423,7 +423,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                                     Navigator.of(context).maybePop(),
                               ),
                               const Spacer(),
-                              LiquidGlassCircleButton(
+                              FrostedGlassCircleButton(
                                 tooltip: 'Account menu',
                                 icon: Icons.more_vert_rounded,
                                 translucentOverlay: true,

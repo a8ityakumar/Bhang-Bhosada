@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -12,7 +10,7 @@ import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
-import '../../../core/widgets/liquid_glass.dart';
+import '../../../core/widgets/frosted_glass.dart';
 import '../../../core/widgets/underline_tab_bar.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../profile/views/author_profile_page.dart';
@@ -182,7 +180,7 @@ class _FeedPageState extends State<FeedPage> {
                     .where((post) => post.isBookmarkedByMe)
                     .toList(growable: false);
 
-                return LiquidGlassSheet(
+                return FrostedGlassSheet(
                   child: SizedBox(
                     height: MediaQuery.of(sheetContext).size.height * 0.76,
                     child: Column(
@@ -385,206 +383,203 @@ class _FeedPageState extends State<FeedPage> {
         final accountAvatarName = currentProfile?.primaryLabel ?? avatarLabel;
         final accountAvatarUrl = currentProfile?.avatarUrl;
 
+        final topInset = MediaQuery.paddingOf(context).top;
+        final headerHeight = topInset + 107;
+
         return Scaffold(
           backgroundColor: isDark ? Colors.black : Colors.transparent,
-          body: SafeArea(
-            bottom: false,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 640),
-                child: Column(
-                  children: [
-                    ClipRect(
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: (isDark
-                                    ? Colors.black
-                                    : theme.scaffoldBackgroundColor)
-                                .withValues(alpha: isDark ? 0.78 : 0.78),
-                          ),
-                          child: Column(
-                            children: [
-                              Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(16, 8, 10, 4),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Semantics(
-                                        header: true,
-                                        child: Text(
-                                          'OpenCampus',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: theme.textTheme.headlineSmall
-                                              ?.copyWith(
-                                            fontWeight: FontWeight.w900,
-                                            letterSpacing: -0.9,
-                                            color: theme.colorScheme.onSurface,
+          body: Stack(
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: RefreshIndicator(
+                    edgeOffset: headerHeight,
+                    onRefresh: widget.viewModel.refresh,
+                    child: _buildFeedBody(
+                      context,
+                      theme,
+                      posts,
+                      topPadding: headerHeight,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: FrostedGlassHeader(
+                  showBottomBorder: false,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 640),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 6, 10, 4),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Semantics(
+                                      header: true,
+                                      child: Text(
+                                        'OpenCampus',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.headlineSmall
+                                            ?.copyWith(
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: -0.9,
+                                          color: theme.colorScheme.onSurface,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Tooltip(
+                                    message: 'Notifications & activity',
+                                    child: Semantics(
+                                      button: true,
+                                      excludeSemantics: true,
+                                      label: 'Notifications & activity',
+                                      child: SizedBox(
+                                        width: 48,
+                                        height: 48,
+                                        child: Center(
+                                          child: FrostedGlassSurface(
+                                            borderRadius: 999,
+                                            blurSigma: 14,
+                                            showShadow: false,
+                                            onTap: _openActivitySheet,
+                                            child: SizedBox(
+                                              width: 40,
+                                              height: 40,
+                                              child: Center(
+                                                child: Stack(
+                                                  clipBehavior: Clip.none,
+                                                  children: [
+                                                    Icon(
+                                                      Icons
+                                                          .favorite_border_rounded,
+                                                      size: 19,
+                                                      color: theme
+                                                          .colorScheme.onSurface,
+                                                    ),
+                                                    if (hasUnread)
+                                                      Positioned(
+                                                        top: -2,
+                                                        right: -3,
+                                                        child: Container(
+                                                          width: 7,
+                                                          height: 7,
+                                                          decoration:
+                                                              BoxDecoration(
+                                                            color: const Color(
+                                                              0xFFFF4D4F,
+                                                            ),
+                                                            shape:
+                                                                BoxShape.circle,
+                                                            border: Border.all(
+                                                              color: isDark
+                                                                  ? Colors.black
+                                                                  : theme
+                                                                      .scaffoldBackgroundColor,
+                                                              width: 1.2,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                    Tooltip(
-                                      message: 'Notifications & activity',
-                                      child: Semantics(
-                                        button: true,
-                                        excludeSemantics: true,
-                                        label: 'Notifications & activity',
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Semantics(
+                                    button: true,
+                                    excludeSemantics: true,
+                                    label: widget.viewModel.isSignedIn
+                                        ? 'Open Space profile'
+                                        : 'Sign in or open Space',
+                                    hint: widget.onLongPressAccount != null
+                                        ? 'Long press to switch accounts'
+                                        : null,
+                                    child: Material(
+                                      color: Colors.transparent,
+                                      child: InkWell(
+                                        key: const Key(
+                                          'feed-account-dp-button',
+                                        ),
+                                        customBorder: const CircleBorder(),
+                                        onTap: widget.viewModel.isSignedIn
+                                            ? widget.onOpenProfileTab
+                                            : widget.onEnsureSignedIn,
+                                        onLongPress:
+                                            widget.onLongPressAccount == null
+                                                ? null
+                                                : () {
+                                                    HapticFeedback
+                                                        .mediumImpact();
+                                                    widget.onLongPressAccount!();
+                                                  },
                                         child: SizedBox(
                                           width: 48,
                                           height: 48,
                                           child: Center(
-                                            child: LiquidGlassSurface(
-                                              borderRadius: 999,
-                                              blurSigma: 20,
-                                              onTap: _openActivitySheet,
-                                              child: SizedBox(
-                                                width: 40,
-                                                height: 40,
-                                                child: Center(
-                                                  child: Stack(
-                                                    clipBehavior: Clip.none,
-                                                    children: [
-                                                      Icon(
-                                                        Icons
-                                                            .favorite_border_rounded,
-                                                        size: 19,
-                                                        color: theme.colorScheme
-                                                            .onSurface,
-                                                      ),
-                                                      if (hasUnread)
-                                                        Positioned(
-                                                          top: -2,
-                                                          right: -3,
-                                                          child: Container(
-                                                            width: 7,
-                                                            height: 7,
-                                                            decoration:
-                                                                BoxDecoration(
-                                                              color: const Color(
-                                                                0xFFFF4D4F,
-                                                              ),
-                                                              shape: BoxShape
-                                                                  .circle,
-                                                              border:
-                                                                  Border.all(
-                                                                color: isDark
-                                                                    ? Colors
-                                                                        .black
-                                                                    : theme
-                                                                        .scaffoldBackgroundColor,
-                                                                width: 1.2,
-                                                              ),
-                                                            ),
-                                                          ),
+                                            child: Container(
+                                              padding: const EdgeInsets.all(2),
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                border: Border.all(
+                                                  color: isDark
+                                                      ? Colors.white.withValues(
+                                                          alpha: 0.20,
+                                                        )
+                                                      : Colors.black.withValues(
+                                                          alpha: 0.12,
                                                         ),
-                                                    ],
-                                                  ),
+                                                  width: 0.9,
                                                 ),
+                                              ),
+                                              child: UserAvatar(
+                                                name: accountAvatarName,
+                                                avatarUrl: accountAvatarUrl,
+                                                radius: 16,
+                                                decorative: true,
                                               ),
                                             ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(width: 2),
-                                    Semantics(
-                                      button: true,
-                                      excludeSemantics: true,
-                                      label: widget.viewModel.isSignedIn
-                                          ? 'Open Space profile'
-                                          : 'Sign in or open Space',
-                                      hint: widget.onLongPressAccount != null
-                                          ? 'Long press to switch accounts'
-                                          : null,
-                                      child: Material(
-                                        color: Colors.transparent,
-                                        child: InkWell(
-                                          key: const Key(
-                                            'feed-account-dp-button',
-                                          ),
-                                          customBorder: const CircleBorder(),
-                                          onTap: widget.viewModel.isSignedIn
-                                              ? widget.onOpenProfileTab
-                                              : widget.onEnsureSignedIn,
-                                          onLongPress:
-                                              widget.onLongPressAccount == null
-                                                  ? null
-                                                  : () {
-                                                      HapticFeedback
-                                                          .mediumImpact();
-                                                      widget
-                                                          .onLongPressAccount!();
-                                                    },
-                                          child: SizedBox(
-                                            width: 48,
-                                            height: 48,
-                                            child: Center(
-                                              child: Container(
-                                                padding:
-                                                    const EdgeInsets.all(2),
-                                                decoration: BoxDecoration(
-                                                  shape: BoxShape.circle,
-                                                  border: Border.all(
-                                                    color: isDark
-                                                        ? Colors.white
-                                                            .withValues(
-                                                              alpha: 0.26,
-                                                            )
-                                                        : Colors.black
-                                                            .withValues(
-                                                              alpha: 0.12,
-                                                            ),
-                                                    width: 1.0,
-                                                  ),
-                                                ),
-                                                child: UserAvatar(
-                                                  name: accountAvatarName,
-                                                  avatarUrl: accountAvatarUrl,
-                                                  radius: 16,
-                                                  decorative: true,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
-                              UnderlineTabBar(
-                                labels: _HomeTabKind.values
-                                    .map((tab) => tab.label)
-                                    .toList(growable: false),
-                                selectedIndex: _selectedTab.index,
-                                onSelect: (index) => setState(
-                                  () =>
-                                      _selectedTab = _HomeTabKind.values[index],
-                                ),
+                            ),
+                            UnderlineTabBar(
+                              labels: _HomeTabKind.values
+                                  .map((tab) => tab.label)
+                                  .toList(growable: false),
+                              selectedIndex: _selectedTab.index,
+                              onSelect: (index) => setState(
+                                () => _selectedTab = _HomeTabKind.values[index],
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    Expanded(
-                      child: RefreshIndicator(
-                        onRefresh: widget.viewModel.refresh,
-                        child: _buildFeedBody(
-                          context,
-                          theme,
-                          posts,
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
         );
       },
@@ -625,8 +620,9 @@ class _FeedPageState extends State<FeedPage> {
   Widget _buildFeedBody(
     BuildContext context,
     ThemeData theme,
-    List<Post> posts,
-  ) {
+    List<Post> posts, {
+    required double topPadding,
+  }) {
     if (widget.viewModel.isLoading && widget.viewModel.allPosts.isEmpty) {
       return const Center(
         child: CircularProgressIndicator(semanticsLabel: 'Loading feed'),
@@ -636,7 +632,7 @@ class _FeedPageState extends State<FeedPage> {
     if (widget.viewModel.errorMessage != null &&
         widget.viewModel.allPosts.isEmpty) {
       return ListView(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.fromLTRB(24, topPadding + 24, 24, 24),
         children: [
           const SizedBox(height: 80),
           Icon(
@@ -669,9 +665,9 @@ class _FeedPageState extends State<FeedPage> {
 
     if (posts.isEmpty) {
       return ListView(
-        padding: const EdgeInsets.fromLTRB(24, 52, 24, 120),
+        padding: EdgeInsets.fromLTRB(24, topPadding + 40, 24, 120),
         children: [
-          LiquidGlassSurface(
+          FrostedGlassSurface(
             borderRadius: 24,
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
             child: Column(
@@ -716,7 +712,7 @@ class _FeedPageState extends State<FeedPage> {
     }
 
     return ListView.separated(
-      padding: EdgeInsets.zero,
+      padding: EdgeInsets.only(top: topPadding),
       itemCount: posts.length + 1,
       separatorBuilder: (_, __) => const Divider(height: 1),
       itemBuilder: (context, index) {

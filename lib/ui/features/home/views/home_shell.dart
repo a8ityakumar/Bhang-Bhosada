@@ -6,7 +6,7 @@ import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../core/widgets/floating_pill_dock.dart';
-import '../../../core/widgets/liquid_glass.dart';
+import '../../../core/widgets/frosted_glass.dart';
 import '../../auth/views/account_switcher_sheet.dart';
 import '../../auth/views/auth_sheet.dart';
 import '../../composer/views/composer_sheet.dart';
@@ -229,7 +229,7 @@ class _HomeShellState extends State<HomeShell> {
       },
       child: Scaffold(
         extendBody: true,
-        body: LiquidBackground(
+        body: FrostedBackdrop(
           child: Stack(
             children: [
               PageView(

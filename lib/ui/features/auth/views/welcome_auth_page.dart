@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../data/repositories/auth_repository.dart';
-import '../../../core/widgets/liquid_glass.dart';
+import '../../../core/widgets/frosted_glass.dart';
 import '../view_models/auth_view_model.dart';
 
 /// Premium first-launch welcome and authentication screen for new visitors.
@@ -82,7 +82,7 @@ class _WelcomeAuthPageState extends State<WelcomeAuthPage> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      body: LiquidBackground(
+      body: FrostedBackdrop(
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -202,9 +202,9 @@ class _WelcomeAuthPageState extends State<WelcomeAuthPage> {
   Widget _buildAuthCard(ThemeData theme) {
     final isSignUp = _viewModel.isSignUpMode;
 
-    return LiquidGlassSurface(
-      borderRadius: 28,
-      blurSigma: 24,
+    return FrostedGlassSurface(
+      borderRadius: 26,
+      blurSigma: 16,
       padding: const EdgeInsets.all(24),
       child: AutofillGroup(
           child: Column(
@@ -392,9 +392,10 @@ class _FeaturePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LiquidGlassSurface(
+    return FrostedGlassSurface(
       borderRadius: 999,
-      blurSigma: 18,
+      blurSigma: 12,
+      showShadow: false,
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
       child: Row(
         mainAxisSize: MainAxisSize.min,

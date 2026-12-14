@@ -9,7 +9,7 @@ import 'package:open_campus/domain/models/media_kind.dart';
 import 'package:open_campus/domain/models/post.dart';
 import 'package:open_campus/ui/core/theme/app_theme.dart';
 import 'package:open_campus/ui/core/utils/count_formatter.dart';
-import 'package:open_campus/ui/core/widgets/liquid_glass.dart';
+import 'package:open_campus/ui/core/widgets/frosted_glass.dart';
 import 'package:open_campus/ui/core/widgets/role_badge.dart';
 import 'package:open_campus/ui/features/feed/view_models/feed_view_model.dart';
 import 'package:open_campus/ui/features/profile/views/author_profile_page.dart';
@@ -128,7 +128,7 @@ void main() {
           home: StatefulBuilder(
             builder: (context, setState) {
               return Scaffold(
-                body: LiquidBackground(
+                body: FrostedBackdrop(
                   child: ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
@@ -212,7 +212,7 @@ void main() {
         MaterialApp(
           theme: AppTheme.light(),
           home: Scaffold(
-            body: LiquidBackground(
+            body: FrostedBackdrop(
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: CampusProfileHeroCard(
@@ -283,7 +283,7 @@ void main() {
         MaterialApp(
           theme: AppTheme.dark(),
           home: Scaffold(
-            body: LiquidBackground(
+            body: FrostedBackdrop(
               child: ListView(
                 children: [
                   ProfileBannerHeader(

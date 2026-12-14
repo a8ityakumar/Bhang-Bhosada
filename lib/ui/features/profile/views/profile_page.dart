@@ -11,7 +11,7 @@ import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
-import '../../../core/widgets/liquid_glass.dart';
+import '../../../core/widgets/frosted_glass.dart';
 import '../../auth/views/account_switcher_sheet.dart';
 import '../../auth/views/auth_sheet.dart';
 import '../../feed/view_models/feed_view_model.dart';
@@ -23,7 +23,7 @@ import 'author_profile_page.dart';
 import 'edit_profile_sheet.dart';
 import 'profile_header_widgets.dart';
 
-/// Minimal Liquid Glass Space screen displaying member identity, follow stats,
+/// Minimal Frosted Glass Space screen displaying member identity, follow stats,
 /// and original segmented views for Uploads, Files & Media, and Saved bookmarks.
 class ProfilePage extends StatefulWidget {
   /// Creates a [ProfilePage].
@@ -402,7 +402,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final theme = Theme.of(context);
     final canPop = Navigator.of(context).canPop();
     final backButton = canPop
-        ? LiquidGlassCircleButton(
+        ? FrostedGlassCircleButton(
             tooltip: 'Back',
             icon: Icons.arrow_back_ios_new_rounded,
             onPressed: () => Navigator.of(context).maybePop(),
@@ -413,11 +413,11 @@ class _ProfilePageState extends State<ProfilePage> {
       listenable: _viewModel,
       builder: (context, _) {
         if (!_viewModel.isSignedIn) {
-          return LiquidBackground(
+          return FrostedBackdrop(
             child: Scaffold(
               backgroundColor: Colors.transparent,
               extendBodyBehindAppBar: true,
-              appBar: LiquidGlassAppBar(
+              appBar: FrostedGlassBar(
                 centerTitle: canPop,
                 leading: backButton,
                 title: Semantics(
@@ -437,7 +437,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   constraints: const BoxConstraints(maxWidth: 460),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(24, 24, 24, 110),
-                    child: LiquidGlassSurface(
+                    child: FrostedGlassSurface(
                       borderRadius: 24,
                       padding: const EdgeInsets.all(24),
                       child: Column(
@@ -497,7 +497,7 @@ class _ProfilePageState extends State<ProfilePage> {
             const AppProfile(id: 'me', displayName: 'Member');
         final myPosts = _viewModel.myPosts;
 
-        return LiquidBackground(
+        return FrostedBackdrop(
           child: Scaffold(
             backgroundColor: Colors.transparent,
             body: Stack(
@@ -599,7 +599,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           child: Row(
                             children: [
                               if (canPop)
-                                LiquidGlassCircleButton(
+                                FrostedGlassCircleButton(
                                   tooltip: 'Back',
                                   icon: Icons.arrow_back_ios_new_rounded,
                                   translucentOverlay: true,
@@ -607,7 +607,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                       Navigator.of(context).maybePop(),
                                 ),
                               const Spacer(),
-                              LiquidGlassCircleButton(
+                              FrostedGlassCircleButton(
                                 tooltip: 'Account menu',
                                 icon: Icons.more_vert_rounded,
                                 translucentOverlay: true,

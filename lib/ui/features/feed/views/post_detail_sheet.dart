@@ -5,7 +5,7 @@ import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../domain/models/post.dart';
 import '../../../../domain/models/post_comment.dart';
-import '../../../core/widgets/liquid_glass.dart';
+import '../../../core/widgets/frosted_glass.dart';
 import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../auth/views/auth_sheet.dart';
@@ -51,7 +51,7 @@ class PostDetailSheet extends StatefulWidget {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => LiquidGlassSheet(
+      builder: (_) => FrostedGlassSheet(
         child: PostDetailSheet(
           post: post,
           feedRepository: feedRepository,
