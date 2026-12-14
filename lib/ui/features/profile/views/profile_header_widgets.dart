@@ -196,7 +196,7 @@ class ProfileBannerHeader extends StatelessWidget {
             ),
             Positioned(
               right: 16,
-              bottom: -38,
+              bottom: -46,
               child: Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
@@ -216,7 +216,7 @@ class ProfileBannerHeader extends StatelessWidget {
                             child: UserAvatar(
                               name: profile.primaryLabel,
                               avatarUrl: profile.avatarUrl,
-                              radius: 38,
+                              radius: 48,
                               decorative: true,
                             ),
                           ),
@@ -225,7 +225,7 @@ class ProfileBannerHeader extends StatelessWidget {
                     : UserAvatar(
                         name: profile.primaryLabel,
                         avatarUrl: profile.avatarUrl,
-                        radius: 38,
+                        radius: 48,
                       ),
               ),
             ),
@@ -237,9 +237,9 @@ class ProfileBannerHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 42),
+                constraints: const BoxConstraints(minHeight: 46),
                 child: Padding(
-                  padding: const EdgeInsets.only(right: 98),
+                  padding: const EdgeInsets.only(right: 126),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
