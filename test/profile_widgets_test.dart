@@ -394,5 +394,17 @@ void main() {
     expect(find.text('Save Profile'), findsOneWidget);
     expect(find.text('Add Banner'), findsOneWidget);
     expect(find.text('Change Photo'), findsOneWidget);
+
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.more_vert_rounded));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Profile & Banner'), findsOneWidget);
+    expect(find.text('Followers'), findsWidgets);
+    expect(find.text('Following'), findsWidgets);
+    expect(find.text('Copy Profile Handle'), findsOneWidget);
+    expect(find.text('Log Out'), findsOneWidget);
   });
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
@@ -12,6 +13,7 @@ import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/post_card.dart';
 import '../../feed/views/post_detail_sheet.dart';
 import '../view_models/profile_view_model.dart';
+import 'admin_console_sheet.dart';
 import 'edit_profile_sheet.dart';
 import 'profile_header_widgets.dart';
 
@@ -177,6 +179,138 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
     }
   }
 
+  Future<void> _openProfileMenu(
+    AppProfile profile, {
+    required bool isOwnProfile,
+    required bool isFollowing,
+  }) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final ownerAccent = theme.brightness == Brightness.dark
+            ? const Color(0xFFFAD15A)
+            : const Color(0xFF704200);
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isOwnProfile && widget.profileRepository != null) ...[
+                  ListTile(
+                    leading: const Icon(Icons.edit_outlined),
+                    title: const Text('Edit Profile & Banner'),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _openEditProfile(profile);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.group_outlined),
+                    title: const Text('Followers'),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _openFollowList(followers: true);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.person_add_alt_outlined),
+                    title: const Text('Following'),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _openFollowList(followers: false);
+                    },
+                  ),
+                  if (profile.isOwner)
+                    ListTile(
+                      leading: Icon(
+                        Icons.admin_panel_settings_rounded,
+                        color: ownerAccent,
+                      ),
+                      title: const Text('Owner Console'),
+                      subtitle: const Text(
+                        'Assign Admins & verify member profiles',
+                      ),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        AdminConsoleSheet.show(
+                          context,
+                          profileRepository: widget.profileRepository!,
+                          onAccessUpdated: () {
+                            _loadSocialStats();
+                            widget.feedViewModel.refresh(silent: true);
+                          },
+                        );
+                      },
+                    ),
+                ] else
+                  ListTile(
+                    leading: Icon(
+                      isFollowing
+                          ? Icons.person_remove_outlined
+                          : Icons.person_add_outlined,
+                    ),
+                    title: Text(isFollowing ? 'Unfollow' : 'Follow'),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _handleToggleFollow();
+                    },
+                  ),
+                ListTile(
+                  leading: const Icon(Icons.ios_share_rounded),
+                  title: const Text('Copy Profile Handle'),
+                  onTap: () async {
+                    Navigator.of(sheetContext).pop();
+                    await Clipboard.setData(
+                      ClipboardData(
+                        text:
+                            '${profile.primaryLabel} (${profile.handleLabel}) on OpenCampus',
+                      ),
+                    );
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Profile handle copied to clipboard.'),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                if (isOwnProfile) ...[
+                  const Divider(height: 12),
+                  ListTile(
+                    leading: Icon(
+                      Icons.logout_rounded,
+                      color: theme.colorScheme.error,
+                    ),
+                    title: Text(
+                      'Log Out',
+                      style: TextStyle(
+                        color: theme.colorScheme.error,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    onTap: () async {
+                      Navigator.of(sheetContext).pop();
+                      await widget.authRepository.signOut();
+                      if (mounted) {
+                        Navigator.of(context)
+                            .popUntil((route) => route.isFirst);
+                      }
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -223,6 +357,17 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                 ],
               ),
             ),
+            actions: [
+              IconButton(
+                tooltip: 'Account menu',
+                onPressed: () => _openProfileMenu(
+                  profile,
+                  isOwnProfile: isOwnProfile,
+                  isFollowing: isFollowing,
+                ),
+                icon: const Icon(Icons.more_vert_rounded),
+              ),
+            ],
           ),
           body: LiquidBackground(
             child: SafeArea(

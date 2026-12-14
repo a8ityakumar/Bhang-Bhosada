@@ -266,7 +266,7 @@ class _ProfilePageState extends State<ProfilePage> {
             ? const Color(0xFFFAD15A)
             : const Color(0xFF704200);
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -291,6 +291,34 @@ class _ProfilePageState extends State<ProfilePage> {
                   onTap: () {
                     Navigator.of(sheetContext).pop();
                     _openSavedPostsSheet();
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.group_outlined),
+                  title: const Text('Followers'),
+                  trailing: Text(
+                    '${_viewModel.followerCount}',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _openFollowList(followers: true);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.person_add_alt_outlined),
+                  title: const Text('Following'),
+                  trailing: Text(
+                    '${_viewModel.followingCount}',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _openFollowList(followers: false);
                   },
                 ),
                 if (widget.accountRepository != null)
@@ -325,14 +353,18 @@ class _ProfilePageState extends State<ProfilePage> {
                     _shareProfile(profile);
                   },
                 ),
+                const Divider(height: 12),
                 ListTile(
                   leading: Icon(
                     Icons.logout_rounded,
                     color: theme.colorScheme.error,
                   ),
                   title: Text(
-                    'Sign Out',
-                    style: TextStyle(color: theme.colorScheme.error),
+                    'Log Out',
+                    style: TextStyle(
+                      color: theme.colorScheme.error,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
@@ -474,9 +506,9 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
             actions: [
               IconButton(
-                tooltip: 'Account options',
+                tooltip: 'Account menu',
                 onPressed: () => _openAccountMenu(profile),
-                icon: const Icon(Icons.more_horiz_rounded),
+                icon: const Icon(Icons.more_vert_rounded),
               ),
             ],
           ),
