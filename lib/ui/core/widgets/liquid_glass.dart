@@ -86,13 +86,13 @@ class _SpecularRimPainter extends CustomPainter {
     required this.borderRadius,
     required this.isDark,
     this.overrideColor,
-    this.strokeWidth = 1.1,
   });
+
+  static const double _strokeWidth = 1.1;
 
   final double borderRadius;
   final bool isDark;
   final Color? overrideColor;
-  final double strokeWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -100,7 +100,7 @@ class _SpecularRimPainter extends CustomPainter {
     final rect = Offset.zero & size;
     final clampedRadius = borderRadius.clamp(0.0, size.shortestSide / 2);
     final rrect = RRect.fromRectAndRadius(
-      rect.deflate(strokeWidth / 2),
+      rect.deflate(_strokeWidth / 2),
       Radius.circular(clampedRadius),
     );
 
@@ -108,7 +108,7 @@ class _SpecularRimPainter extends CustomPainter {
     if (overrideColor != null) {
       paint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth
+        ..strokeWidth = _strokeWidth
         ..color = overrideColor!;
     } else {
       final colors = isDark
@@ -125,7 +125,7 @@ class _SpecularRimPainter extends CustomPainter {
 
       paint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth
+        ..strokeWidth = _strokeWidth
         ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -141,8 +141,7 @@ class _SpecularRimPainter extends CustomPainter {
   bool shouldRepaint(covariant _SpecularRimPainter oldDelegate) {
     return oldDelegate.borderRadius != borderRadius ||
         oldDelegate.isDark != isDark ||
-        oldDelegate.overrideColor != overrideColor ||
-        oldDelegate.strokeWidth != strokeWidth;
+        oldDelegate.overrideColor != overrideColor;
   }
 }
 
