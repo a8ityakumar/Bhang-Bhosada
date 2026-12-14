@@ -12,6 +12,7 @@ class ProfileApiModel {
     this.statusNote = '',
     this.websiteUrl = '',
     this.avatarUrl,
+    this.bannerUrl,
     this.role = ProfileRole.member,
     this.isVerified = false,
   });
@@ -27,6 +28,7 @@ class ProfileApiModel {
       statusNote: (json['status_note'] as String?) ?? '',
       websiteUrl: (json['website_url'] as String?) ?? '',
       avatarUrl: json['avatar_url'] as String?,
+      bannerUrl: json['banner_url'] as String?,
       role: ProfileRole.fromDbValue(json['role'] as String?),
       isVerified: json['is_verified'] == true,
     );
@@ -56,6 +58,9 @@ class ProfileApiModel {
   /// Optional avatar image URL.
   final String? avatarUrl;
 
+  /// Optional profile header banner image URL.
+  final String? bannerUrl;
+
   /// Role tier (`owner`, `admin`, `member`).
   final ProfileRole role;
 
@@ -73,6 +78,7 @@ class ProfileApiModel {
       statusNote: statusNote,
       websiteUrl: websiteUrl,
       avatarUrl: avatarUrl,
+      bannerUrl: bannerUrl,
       role: role,
       isVerified: isVerified,
     );

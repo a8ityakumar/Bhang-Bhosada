@@ -16,7 +16,7 @@ class SupabaseService {
       'id, username, display_name, campus_tag, bio, status_note, website_url, avatar_url';
 
   static const String _profileColumns =
-      '$_legacyProfileColumns, role, is_verified';
+      '$_legacyProfileColumns, role, is_verified, banner_url';
 
   static String _buildPostSelect({required bool includeExtended}) {
     final profileCols =
@@ -216,6 +216,8 @@ class SupabaseService {
     String? websiteUrl,
     String? username,
     String? avatarUrl,
+    String? bannerUrl,
+    bool clearBannerUrl = false,
   }) {
     final normalizedHandle = UsernameValidator.normalize(username);
     final payload = <String, dynamic>{
@@ -235,11 +237,34 @@ class SupabaseService {
     if (avatarUrl != null) {
       payload['avatar_url'] = avatarUrl;
     }
+    if (clearBannerUrl) {
+      payload['banner_url'] = null;
+    } else if (bannerUrl != null) {
+      payload['banner_url'] = bannerUrl;
+    }
 
     return _withSchemaFallback(
       (ext) => _client
           .from('profiles')
           .upsert(payload)
+          .select(ext ? _profileColumns : _legacyProfileColumns)
+          .single(),
+    );
+  }
+
+  /// Updates only the profile header banner URL for [userId].
+  Future<Map<String, dynamic>> updateBannerUrl({
+    required String userId,
+    required String? bannerUrl,
+  }) {
+    return _withSchemaFallback(
+      (ext) => _client
+          .from('profiles')
+          .update({
+            'banner_url': bannerUrl,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', userId)
           .select(ext ? _profileColumns : _legacyProfileColumns)
           .single(),
     );

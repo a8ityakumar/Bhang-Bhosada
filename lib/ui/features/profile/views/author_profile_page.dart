@@ -7,6 +7,7 @@ import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/liquid_glass.dart';
+import '../../../core/widgets/role_badge.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/post_card.dart';
 import '../../feed/views/post_detail_sheet.dart';
@@ -52,7 +53,6 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
   int _followerCount = 0;
   int _followingCount = 0;
   bool _followBusy = false;
-  int _selectedSegment = 0;
 
   @override
   void initState() {
@@ -136,30 +136,6 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
     );
   }
 
-  Future<void> _openPostModal(Post post) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        return ListenableBuilder(
-          listenable: widget.feedViewModel,
-          builder: (sheetContext, _) {
-            final livePost = widget.feedViewModel.allPosts.firstWhere(
-              (item) => item.id == post.id,
-              orElse: () => post,
-            );
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-              child: _buildCard(sheetContext, livePost),
-            );
-          },
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -177,15 +153,33 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
         return Scaffold(
           extendBodyBehindAppBar: true,
           appBar: LiquidGlassAppBar(
+            centerTitle: true,
+            leading: IconButton(
+              tooltip: 'Back',
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+            ),
             title: Semantics(
               header: true,
-              child: Text(
-                profile.primaryLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      profile.handleLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ),
+                  if (profile.hasBadge) ...[
+                    const SizedBox(width: 6),
+                    RoleBadge(profile: profile, compact: true),
+                  ],
+                ],
               ),
             ),
           ),
@@ -203,11 +197,10 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                       ]);
                     },
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+                      padding: const EdgeInsets.only(bottom: 36),
                       children: [
-                        CampusProfileHeroCard(
+                        ProfileBannerHeader(
                           profile: profile,
-                          postCount: authorPosts.length,
                           followerCount: _followerCount,
                           followingCount: _followingCount,
                           isOwnProfile: isOwnProfile,
@@ -224,37 +217,25 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                           onPrimaryAction:
                               isOwnProfile ? null : _handleToggleFollow,
                         ),
-                        const SizedBox(height: 14),
-                        ProfileSegmentBar(
-                          labels: const <String>[
-                            'Uploads',
-                            'Files & Media',
-                          ],
-                          selectedIndex: _selectedSegment,
-                          onSelect: (index) =>
-                              setState(() => _selectedSegment = index),
-                        ),
-                        const SizedBox(height: 14),
                         if (authorPosts.isEmpty)
-                          LiquidGlassSurface(
-                            borderRadius: 20,
-                            padding: const EdgeInsets.all(22),
+                          Padding(
+                            padding: const EdgeInsets.all(32),
                             child: Text(
-                              'No uploads yet.',
+                              'No posts yet.',
                               textAlign: TextAlign.center,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
                           )
-                        else if (_selectedSegment == 1)
-                          MediaMosaicGrid(
-                            posts: authorPosts,
-                            onTapPost: _openPostModal,
-                          )
                         else ...[
                           for (var i = 0; i < authorPosts.length; i++) ...[
-                            if (i > 0) const SizedBox(height: 12),
+                            if (i > 0)
+                              Divider(
+                                height: 1,
+                                thickness: 1,
+                                color: theme.colorScheme.outlineVariant,
+                              ),
                             _buildCard(context, authorPosts[i]),
                           ],
                         ],
@@ -274,6 +255,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
     final canModerate = widget.feedViewModel.currentUserIsStaff;
     return PostCard(
       post: post,
+      flatTimeline: true,
       isOwner: widget.feedViewModel.currentUserId == post.authorId,
       canModerate: canModerate,
       onToggleLike: () async {

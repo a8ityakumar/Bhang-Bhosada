@@ -33,6 +33,9 @@ class ProfileViewModel extends ChangeNotifier {
   int _followingCount = 0;
   Uint8List? _pendingAvatarBytes;
   String? _pendingAvatarFileName;
+  Uint8List? _pendingBannerBytes;
+  String? _pendingBannerFileName;
+  bool _clearBanner = false;
   bool _isLoading = true;
   bool _isSaving = false;
   String? _errorMessage;
@@ -55,6 +58,12 @@ class ProfileViewModel extends ChangeNotifier {
 
   /// Newly selected avatar bytes awaiting upload.
   Uint8List? get pendingAvatarBytes => _pendingAvatarBytes;
+
+  /// Newly selected banner bytes awaiting upload.
+  Uint8List? get pendingBannerBytes => _pendingBannerBytes;
+
+  /// Whether the user requested removing their existing profile banner.
+  bool get clearBanner => _clearBanner;
 
   /// Whether the initial profile fetch is running.
   bool get isLoading => _isLoading;
@@ -132,6 +141,110 @@ class ProfileViewModel extends ChangeNotifier {
     _pendingAvatarFileName = p.basename(picked.name);
     _successMessage = null;
     notifyListeners();
+  }
+
+  /// Picks a new banner image from the gallery for the edit sheet draft.
+  Future<void> pickBanner() async {
+    final picked = await _imagePicker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      maxHeight: 900,
+      imageQuality: 88,
+    );
+    if (picked == null) return;
+
+    _pendingBannerBytes = await picked.readAsBytes();
+    _pendingBannerFileName = p.basename(picked.name);
+    _clearBanner = false;
+    _successMessage = null;
+    notifyListeners();
+  }
+
+  /// Marks the banner to be cleared on save and discards any pending pick.
+  void clearSelectedBanner() {
+    _pendingBannerBytes = null;
+    _pendingBannerFileName = null;
+    _clearBanner = true;
+    notifyListeners();
+  }
+
+  /// Discards unsaved avatar/banner draft selections when closing the edit sheet.
+  void discardDraftMedia() {
+    _pendingAvatarBytes = null;
+    _pendingAvatarFileName = null;
+    _pendingBannerBytes = null;
+    _pendingBannerFileName = null;
+    _clearBanner = false;
+  }
+
+  /// Picks a banner image from the gallery and uploads it immediately.
+  Future<bool> pickAndSaveBanner() async {
+    final user = _authRepository.currentUser;
+    if (user == null) return false;
+    final picked = await _imagePicker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      maxHeight: 900,
+      imageQuality: 88,
+    );
+    if (picked == null) return false;
+
+    final bytes = await picked.readAsBytes();
+    final fileName = p.basename(picked.name);
+
+    _isSaving = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      _profile = await _profileRepository.saveBanner(
+        userId: user.id,
+        bannerBytes: bytes,
+        bannerFileName: fileName,
+      );
+      _pendingBannerBytes = null;
+      _pendingBannerFileName = null;
+      _clearBanner = false;
+      _successMessage = 'Banner updated.';
+      return true;
+    } on PostgrestException catch (error) {
+      _errorMessage = error.message;
+      return false;
+    } on StorageException catch (error) {
+      _errorMessage = error.message;
+      return false;
+    } catch (_) {
+      _errorMessage = 'Could not update banner.';
+      return false;
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
+
+  /// Removes the saved profile banner image immediately.
+  Future<bool> removeSavedBanner() async {
+    final user = _authRepository.currentUser;
+    if (user == null) return false;
+
+    _isSaving = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      _profile = await _profileRepository.saveBanner(userId: user.id);
+      _pendingBannerBytes = null;
+      _pendingBannerFileName = null;
+      _clearBanner = false;
+      _successMessage = 'Banner removed.';
+      return true;
+    } catch (_) {
+      _errorMessage = 'Could not remove banner.';
+      return false;
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
   }
 
   /// Updates only the Instagram-style floating avatar note bubble.
@@ -212,9 +325,15 @@ class ProfileViewModel extends ChangeNotifier {
         username: normalizedHandle,
         avatarBytes: _pendingAvatarBytes,
         avatarFileName: _pendingAvatarFileName,
+        bannerBytes: _pendingBannerBytes,
+        bannerFileName: _pendingBannerFileName,
+        clearBanner: _clearBanner,
       );
       _pendingAvatarBytes = null;
       _pendingAvatarFileName = null;
+      _pendingBannerBytes = null;
+      _pendingBannerFileName = null;
+      _clearBanner = false;
       _successMessage = 'Profile saved.';
       return true;
     } on PostgrestException catch (error) {

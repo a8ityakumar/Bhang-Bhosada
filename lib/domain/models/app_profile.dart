@@ -51,6 +51,7 @@ class AppProfile {
     this.statusNote = '',
     this.websiteUrl = '',
     this.avatarUrl,
+    this.bannerUrl,
     this.role = ProfileRole.member,
     this.isVerified = false,
   });
@@ -78,6 +79,9 @@ class AppProfile {
 
   /// An optional public avatar image URL.
   final String? avatarUrl;
+
+  /// An optional public header banner image URL.
+  final String? bannerUrl;
 
   /// Profile privilege tier (`owner`, `admin`, or `member`).
   final ProfileRole role;
@@ -123,6 +127,8 @@ class AppProfile {
     String? statusNote,
     String? websiteUrl,
     String? avatarUrl,
+    String? bannerUrl,
+    bool clearBanner = false,
     ProfileRole? role,
     bool? isVerified,
   }) {
@@ -135,6 +141,7 @@ class AppProfile {
       statusNote: statusNote ?? this.statusNote,
       websiteUrl: websiteUrl ?? this.websiteUrl,
       avatarUrl: avatarUrl ?? this.avatarUrl,
+      bannerUrl: clearBanner ? null : (bannerUrl ?? this.bannerUrl),
       role: role ?? this.role,
       isVerified: isVerified ?? this.isVerified,
     );

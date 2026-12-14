@@ -9,6 +9,495 @@ import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/user_avatar.dart';
 
+Future<void> _openProfileWebsite(BuildContext context, String rawUrl) async {
+  final trimmed = rawUrl.trim();
+  if (trimmed.isEmpty) return;
+  final withScheme = trimmed.contains('://') ? trimmed : 'https://$trimmed';
+  final uri = Uri.tryParse(withScheme);
+  if (uri != null && await canLaunchUrl(uri)) {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } else if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Could not open website link.')),
+    );
+  }
+}
+
+/// Editorial banner profile header modeled after the OpenCampus Accounts mockup:
+/// rounded cover banner, overlapping right-aligned circular DP, Name + details + bio,
+/// pill Edit/Follow button paired with compact Followers/Following stats, and a hairline divider.
+class ProfileBannerHeader extends StatelessWidget {
+  /// Creates a [ProfileBannerHeader].
+  const ProfileBannerHeader({
+    super.key,
+    required this.profile,
+    required this.followerCount,
+    required this.followingCount,
+    required this.isOwnProfile,
+    this.isFollowing = false,
+    this.followBusy = false,
+    this.bannerBusy = false,
+    this.onBannerTap,
+    this.onAvatarTap,
+    this.onPrimaryAction,
+    this.onTapFollowers,
+    this.onTapFollowing,
+  });
+
+  /// Member profile displayed in the header.
+  final AppProfile profile;
+
+  /// Total followers count.
+  final int followerCount;
+
+  /// Total following count.
+  final int followingCount;
+
+  /// Whether the signed-in user owns this profile.
+  final bool isOwnProfile;
+
+  /// Whether the signed-in viewer follows this member.
+  final bool isFollowing;
+
+  /// Whether a follow toggle request is currently running.
+  final bool followBusy;
+
+  /// Whether a banner upload/removal is currently running.
+  final bool bannerBusy;
+
+  /// Called when tapping the banner (or its top-right corner button).
+  final VoidCallback? onBannerTap;
+
+  /// Called when tapping the circular profile avatar.
+  final VoidCallback? onAvatarTap;
+
+  /// Called when tapping `Edit` (own profile) or `Follow`/`Following` (other profile).
+  final VoidCallback? onPrimaryAction;
+
+  /// Called when the owner taps the Followers count.
+  final VoidCallback? onTapFollowers;
+
+  /// Called when the owner taps the Following count.
+  final VoidCallback? onTapFollowing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final hasBanner = (profile.bannerUrl ?? '').trim().isNotEmpty;
+    final pillFill =
+        isDark ? const Color(0xFF232328) : const Color(0xFFE7EAF2);
+    final pillBorder =
+        isDark ? const Color(0xFF34343B) : const Color(0xFFD0D5E2);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Semantics(
+                    button: onBannerTap != null,
+                    image: !isOwnProfile && hasBanner,
+                    label: onBannerTap != null
+                        ? (hasBanner
+                            ? 'Change profile banner'
+                            : 'Add profile banner')
+                        : 'Profile banner',
+                    child: Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(18),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: bannerBusy ? null : onBannerTap,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(18),
+                          child: SizedBox(
+                            height: 168,
+                            width: double.infinity,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                if (hasBanner)
+                                  Image.network(
+                                    profile.bannerUrl!.trim(),
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) =>
+                                        _BannerFallbackSurface(isDark: isDark),
+                                  )
+                                else
+                                  _BannerFallbackSurface(isDark: isDark),
+                                DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Colors.black.withValues(alpha: 0.04),
+                                        Colors.black.withValues(alpha: 0.34),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (isOwnProfile || hasBanner)
+                                  Positioned(
+                                    top: 10,
+                                    right: 10,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xBA18181D),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.16,
+                                          ),
+                                        ),
+                                      ),
+                                      child: bannerBusy
+                                          ? const SizedBox(
+                                              width: 14,
+                                              height: 14,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 1.8,
+                                                color: Colors.white,
+                                              ),
+                                            )
+                                          : Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(
+                                                  Icons.photo_library_outlined,
+                                                  size: 15,
+                                                  color: Colors.white,
+                                                ),
+                                                const SizedBox(width: 5),
+                                                Text(
+                                                  isOwnProfile
+                                                      ? (hasBanner
+                                                          ? 'Banner'
+                                                          : 'Add banner')
+                                                      : '1',
+                                                  style: theme
+                                                      .textTheme.labelSmall
+                                                      ?.copyWith(
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: 12,
+                    bottom: -38,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: theme.scaffoldBackgroundColor,
+                        shape: BoxShape.circle,
+                      ),
+                      child: onAvatarTap != null
+                          ? Semantics(
+                              button: true,
+                              label: 'Change profile photo',
+                              child: Material(
+                                type: MaterialType.circle,
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: onAvatarTap,
+                                  child: UserAvatar(
+                                    name: profile.primaryLabel,
+                                    avatarUrl: profile.avatarUrl,
+                                    radius: 38,
+                                    decorative: true,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : UserAvatar(
+                              name: profile.primaryLabel,
+                              avatarUrl: profile.avatarUrl,
+                              radius: 38,
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 42),
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 98),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Wrap(
+                          spacing: 7,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              profile.primaryLabel,
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontSize: 21,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.4,
+                              ),
+                            ),
+                            RoleBadge(profile: profile),
+                          ],
+                        ),
+                      ),
+                      if (profile.campusTag.trim().isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          profile.campusTag.trim(),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              if (profile.bio.trim().isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  profile.bio.trim(),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+              if (profile.websiteUrl.trim().isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Semantics(
+                  link: true,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () =>
+                        _openProfileWebsite(context, profile.websiteUrl),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.link_rounded,
+                            size: 16,
+                            color: scheme.secondary,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              profile.websiteUrl.trim(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.secondary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: isOwnProfile
+                        ? OutlinedButton(
+                            onPressed: onPrimaryAction,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                              backgroundColor: pillFill,
+                              foregroundColor: scheme.onSurface,
+                              side: BorderSide(color: pillBorder),
+                              shape: const StadiumBorder(),
+                              textStyle: theme.textTheme.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            child: const Text('Edit'),
+                          )
+                        : isFollowing
+                            ? OutlinedButton.icon(
+                                onPressed: followBusy ? null : onPrimaryAction,
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                  backgroundColor: pillFill,
+                                  foregroundColor: scheme.onSurface,
+                                  side: BorderSide(color: pillBorder),
+                                  shape: const StadiumBorder(),
+                                  textStyle:
+                                      theme.textTheme.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                icon: const Icon(Icons.check_rounded, size: 18),
+                                label: const Text('Following'),
+                              )
+                            : FilledButton.icon(
+                                onPressed: followBusy ? null : onPrimaryAction,
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                  shape: const StadiumBorder(),
+                                  textStyle:
+                                      theme.textTheme.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                icon: const Icon(
+                                  Icons.person_add_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text('Follow'),
+                              ),
+                  ),
+                  const SizedBox(width: 22),
+                  _CompactFollowStat(
+                    value: CountFormatter.compact(followerCount),
+                    label: followerCount == 1 ? 'Follower' : 'Followers',
+                    onTap: onTapFollowers,
+                  ),
+                  const SizedBox(width: 20),
+                  _CompactFollowStat(
+                    value: CountFormatter.compact(followingCount),
+                    label: 'Following',
+                    onTap: onTapFollowing,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: scheme.outlineVariant,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BannerFallbackSurface extends StatelessWidget {
+  const _BannerFallbackSurface({required this.isDark});
+
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: isDark
+              ? const <Color>[Color(0xFF1A1B22), Color(0xFF0C0C10)]
+              : const <Color>[Color(0xFFECEFF6), Color(0xFFDCE2EF)],
+        ),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.07),
+        ),
+        borderRadius: BorderRadius.circular(18),
+      ),
+    );
+  }
+}
+
+class _CompactFollowStat extends StatelessWidget {
+  const _CompactFollowStat({
+    required this.value,
+    required this.label,
+    this.onTap,
+  });
+
+  final String value;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final content = ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 52, minHeight: 48),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              value,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 1),
+            Text(
+              label,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (onTap == null) return content;
+
+    return Semantics(
+      button: true,
+      excludeSemantics: true,
+      label: '$value $label',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: content,
+        ),
+      ),
+    );
+  }
+}
+
 /// Minimal frosted liquid-glass hero card for a member's Space or public profile.
 class CampusProfileHeroCard extends StatelessWidget {
   /// Creates a [CampusProfileHeroCard].
@@ -60,19 +549,8 @@ class CampusProfileHeroCard extends StatelessWidget {
   /// Called when the second action pill (`Share` or `Message`) is tapped.
   final VoidCallback? onSecondaryAction;
 
-  Future<void> _openWebsite(BuildContext context, String rawUrl) async {
-    final trimmed = rawUrl.trim();
-    if (trimmed.isEmpty) return;
-    final withScheme = trimmed.contains('://') ? trimmed : 'https://$trimmed';
-    final uri = Uri.tryParse(withScheme);
-    if (uri != null && await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open website link.')),
-      );
-    }
-  }
+  Future<void> _openWebsite(BuildContext context, String rawUrl) =>
+      _openProfileWebsite(context, rawUrl);
 
   static String _formatStatCount(int count) => CountFormatter.compact(count);
 

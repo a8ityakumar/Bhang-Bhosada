@@ -185,4 +185,92 @@ void main() {
       handle.dispose();
     }
   });
+
+  testWidgets(
+      'ProfileBannerHeader renders banner, overlapping DP, details, bio bullets, Edit pill, compact counts, and passes a11y checks',
+      (WidgetTester tester) async {
+    final handle = tester.ensureSemantics();
+    try {
+      var bannerTapped = false;
+      var avatarTapped = false;
+      var editTapped = false;
+      var followersTapped = false;
+      var followingTapped = false;
+
+      const richProfile = AppProfile(
+        id: 'u1',
+        displayName: 'Aditya',
+        username: 'a8ityakumar',
+        campusTag: '18, Ghaziabad, ABESIT',
+        bio: "I'm a software developer\n• Building OpenCampus\n• Minimal UI",
+        role: ProfileRole.owner,
+        isVerified: true,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark(),
+          home: Scaffold(
+            body: LiquidBackground(
+              child: ListView(
+                children: [
+                  ProfileBannerHeader(
+                    profile: richProfile,
+                    followerCount: 10900,
+                    followingCount: 107,
+                    isOwnProfile: true,
+                    onBannerTap: () => bannerTapped = true,
+                    onAvatarTap: () => avatarTapped = true,
+                    onPrimaryAction: () => editTapped = true,
+                    onTapFollowers: () => followersTapped = true,
+                    onTapFollowing: () => followingTapped = true,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Aditya'), findsOneWidget);
+      expect(find.text('18, Ghaziabad, ABESIT'), findsOneWidget);
+      expect(
+        find.text(
+          "I'm a software developer\n• Building OpenCampus\n• Minimal UI",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Add banner'), findsOneWidget);
+      expect(find.text('Edit'), findsOneWidget);
+      expect(find.text('10.9k'), findsOneWidget);
+      expect(find.text('107'), findsOneWidget);
+
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+
+      await tester.tap(find.text('Add banner'));
+      await tester.pump();
+      expect(bannerTapped, isTrue);
+
+      await tester.tap(find.bySemanticsLabel('Change profile photo'));
+      await tester.pump();
+      expect(avatarTapped, isTrue);
+
+      await tester.tap(find.text('Edit'));
+      await tester.pump();
+      expect(editTapped, isTrue);
+
+      await tester.tap(find.text('10.9k'));
+      await tester.pump();
+      expect(followersTapped, isTrue);
+
+      await tester.tap(find.text('107'));
+      await tester.pump();
+      expect(followingTapped, isTrue);
+    } finally {
+      handle.dispose();
+    }
+  });
 }

@@ -53,6 +53,9 @@ class ProfileRepository {
     String? username,
     Uint8List? avatarBytes,
     String? avatarFileName,
+    Uint8List? bannerBytes,
+    String? bannerFileName,
+    bool clearBanner = false,
   }) async {
     String? avatarUrl;
     if (avatarBytes != null && avatarFileName != null) {
@@ -67,6 +70,19 @@ class ProfileRepository {
       );
     }
 
+    String? bannerUrl;
+    if (!clearBanner && bannerBytes != null && bannerFileName != null) {
+      final ext = p.extension(bannerFileName).toLowerCase();
+      final sanitizedExt = ext.isEmpty ? '.jpg' : ext;
+      final storagePath =
+          '$userId/banner_${DateTime.now().millisecondsSinceEpoch}$sanitizedExt';
+      bannerUrl = await _service.uploadBytes(
+        storagePath: storagePath,
+        bytes: bannerBytes,
+        contentType: lookupMimeType(bannerFileName) ?? 'image/jpeg',
+      );
+    }
+
     final json = await _service.upsertProfile(
       userId: userId,
       displayName: displayName,
@@ -76,6 +92,34 @@ class ProfileRepository {
       websiteUrl: websiteUrl,
       username: username,
       avatarUrl: avatarUrl,
+      bannerUrl: bannerUrl,
+      clearBannerUrl: clearBanner,
+    );
+    return ProfileApiModel.fromJson(json).toDomain();
+  }
+
+  /// Uploads a new profile banner image (or clears it when bytes are null).
+  Future<AppProfile> saveBanner({
+    required String userId,
+    Uint8List? bannerBytes,
+    String? bannerFileName,
+  }) async {
+    String? bannerUrl;
+    if (bannerBytes != null && bannerFileName != null) {
+      final ext = p.extension(bannerFileName).toLowerCase();
+      final sanitizedExt = ext.isEmpty ? '.jpg' : ext;
+      final storagePath =
+          '$userId/banner_${DateTime.now().millisecondsSinceEpoch}$sanitizedExt';
+      bannerUrl = await _service.uploadBytes(
+        storagePath: storagePath,
+        bytes: bannerBytes,
+        contentType: lookupMimeType(bannerFileName) ?? 'image/jpeg',
+      );
+    }
+
+    final json = await _service.updateBannerUrl(
+      userId: userId,
+      bannerUrl: bannerUrl,
     );
     return ProfileApiModel.fromJson(json).toDomain();
   }

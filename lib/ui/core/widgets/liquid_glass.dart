@@ -256,6 +256,8 @@ class LiquidGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
     super.key,
     required this.title,
     this.actions = const <Widget>[],
+    this.centerTitle = false,
+    this.leading,
   });
 
   /// Primary title widget (usually wrapped in `Semantics(header: true)`).
@@ -263,6 +265,12 @@ class LiquidGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   /// Optional trailing action widgets.
   final List<Widget> actions;
+
+  /// Centers [title] horizontally within the bar when `true`.
+  final bool centerTitle;
+
+  /// Optional leading widget (e.g. a back button).
+  final Widget? leading;
 
   @override
   Size get preferredSize => const Size.fromHeight(62);
@@ -294,12 +302,39 @@ class LiquidGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
               height: 62,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    Expanded(child: title),
-                    ...actions,
-                  ],
-                ),
+                child: centerTitle
+                    ? Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          if (leading != null)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: leading!,
+                            ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 56),
+                            child: title,
+                          ),
+                          if (actions.isNotEmpty)
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: actions,
+                              ),
+                            ),
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          if (leading != null) ...[
+                            leading!,
+                            const SizedBox(width: 4),
+                          ],
+                          Expanded(child: title),
+                          ...actions,
+                        ],
+                      ),
               ),
             ),
           ),
