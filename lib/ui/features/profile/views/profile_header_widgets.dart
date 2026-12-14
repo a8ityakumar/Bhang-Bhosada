@@ -86,6 +86,11 @@ class ProfileBannerHeader extends StatelessWidget {
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final hasBanner = (profile.bannerUrl ?? '').trim().isNotEmpty;
+    final editPillFill =
+        isDark ? const Color(0xFF2D2D36) : const Color(0xFFEEF1F7);
+    final editPillBorder = isDark
+        ? Colors.white.withValues(alpha: 0.28)
+        : const Color(0xFFC5CDDD);
     final pillFill =
         isDark ? const Color(0xFF232328) : const Color(0xFFE7EAF2);
     final pillBorder =
@@ -321,19 +326,24 @@ class ProfileBannerHeader extends StatelessWidget {
                 children: [
                   Expanded(
                     child: isOwnProfile
-                        ? OutlinedButton(
+                        ? OutlinedButton.icon(
                             onPressed: onPrimaryAction,
                             style: OutlinedButton.styleFrom(
                               minimumSize: const Size(48, 48),
-                              backgroundColor: pillFill,
-                              foregroundColor: scheme.onSurface,
-                              side: BorderSide(color: pillBorder),
+                              backgroundColor: editPillFill,
+                              foregroundColor:
+                                  isDark ? Colors.white : scheme.onSurface,
+                              side: BorderSide(
+                                color: editPillBorder,
+                                width: 1.2,
+                              ),
                               shape: const StadiumBorder(),
                               textStyle: theme.textTheme.labelLarge?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                            child: const Text('Edit'),
+                            icon: const Icon(Icons.edit_outlined, size: 17),
+                            label: const Text('Edit'),
                           )
                         : isFollowing
                             ? OutlinedButton.icon(

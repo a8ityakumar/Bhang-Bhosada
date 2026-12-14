@@ -11,6 +11,8 @@ import '../../../core/widgets/role_badge.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/post_card.dart';
 import '../../feed/views/post_detail_sheet.dart';
+import '../view_models/profile_view_model.dart';
+import 'edit_profile_sheet.dart';
 import 'profile_header_widgets.dart';
 
 /// Minimal Liquid Glass member profile with Follow / Unfollow and segmented uploads.
@@ -136,6 +138,45 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
     );
   }
 
+  Future<void> _openEditProfile(AppProfile profile) async {
+    final repo = widget.profileRepository;
+    if (repo == null) return;
+    final updated = await EditProfileSheet.show(
+      context,
+      authRepository: widget.authRepository,
+      profileRepository: repo,
+      feedRepository: widget.feedRepository,
+      initialProfile: profile,
+      feedViewModel: widget.feedViewModel,
+    );
+    if (updated != null && mounted) {
+      setState(() => _freshProfile = updated);
+    }
+  }
+
+  Future<void> _handleOwnBannerTap(AppProfile profile) async {
+    final repo = widget.profileRepository;
+    if (repo == null) return;
+    final viewModel = ProfileViewModel(
+      authRepository: widget.authRepository,
+      profileRepository: repo,
+      feedRepository: widget.feedRepository,
+    );
+    try {
+      final updated = await EditProfileSheet.pickOrManageBanner(
+        context,
+        viewModel: viewModel,
+        profile: profile,
+        feedViewModel: widget.feedViewModel,
+      );
+      if (updated != null && mounted) {
+        setState(() => _freshProfile = updated);
+      }
+    } finally {
+      viewModel.dispose();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -206,6 +247,14 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                           isOwnProfile: isOwnProfile,
                           isFollowing: isFollowing,
                           followBusy: _followBusy,
+                          onBannerTap: isOwnProfile &&
+                                  widget.profileRepository != null
+                              ? () => _handleOwnBannerTap(profile)
+                              : null,
+                          onAvatarTap: isOwnProfile &&
+                                  widget.profileRepository != null
+                              ? () => _openEditProfile(profile)
+                              : null,
                           onTapFollowers: isOwnProfile &&
                                   widget.profileRepository != null
                               ? () => _openFollowList(followers: true)
@@ -214,8 +263,11 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                                   widget.profileRepository != null
                               ? () => _openFollowList(followers: false)
                               : null,
-                          onPrimaryAction:
-                              isOwnProfile ? null : _handleToggleFollow,
+                          onPrimaryAction: isOwnProfile
+                              ? (widget.profileRepository != null
+                                  ? () => _openEditProfile(profile)
+                                  : null)
+                              : _handleToggleFollow,
                         ),
                         if (authorPosts.isEmpty)
                           Padding(

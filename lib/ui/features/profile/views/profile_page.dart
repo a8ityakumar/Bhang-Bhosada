@@ -13,7 +13,6 @@ import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/role_badge.dart';
-import '../../../core/widgets/user_avatar.dart';
 import '../../auth/views/account_switcher_sheet.dart';
 import '../../auth/views/auth_sheet.dart';
 import '../../feed/view_models/feed_view_model.dart';
@@ -22,6 +21,7 @@ import '../../feed/views/post_detail_sheet.dart';
 import '../view_models/profile_view_model.dart';
 import 'admin_console_sheet.dart';
 import 'author_profile_page.dart';
+import 'edit_profile_sheet.dart';
 import 'profile_header_widgets.dart';
 
 /// Minimal Liquid Glass Space screen displaying member identity, follow stats,
@@ -171,61 +171,12 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _handleBannerTap(AppProfile profile) async {
-    final hasBanner = (profile.bannerUrl ?? '').trim().isNotEmpty;
-    if (!hasBanner) {
-      final ok = await _viewModel.pickAndSaveBanner();
-      if (ok && mounted) {
-        await widget.feedViewModel.refresh(silent: true);
-      }
-      return;
-    }
-
-    await showModalBottomSheet<void>(
-      context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.photo_library_outlined),
-                  title: const Text('Change Banner'),
-                  onTap: () async {
-                    Navigator.of(sheetContext).pop();
-                    final ok = await _viewModel.pickAndSaveBanner();
-                    if (ok && mounted) {
-                      await widget.feedViewModel.refresh(silent: true);
-                    }
-                  },
-                ),
-                ListTile(
-                  leading: Icon(
-                    Icons.delete_outline_rounded,
-                    color: Theme.of(sheetContext).colorScheme.error,
-                  ),
-                  title: Text(
-                    'Remove Banner',
-                    style: TextStyle(
-                      color: Theme.of(sheetContext).colorScheme.error,
-                    ),
-                  ),
-                  onTap: () async {
-                    Navigator.of(sheetContext).pop();
-                    final ok = await _viewModel.removeSavedBanner();
-                    if (ok && mounted) {
-                      await widget.feedViewModel.refresh(silent: true);
-                    }
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+    await EditProfileSheet.pickOrManageBanner(
+      context,
+      viewModel: _viewModel,
+      profile: profile,
+      accountRepository: widget.accountRepository,
+      feedViewModel: widget.feedViewModel,
     );
   }
 
@@ -397,258 +348,12 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _openEditProfile() async {
-    _viewModel.discardDraftMedia();
-    final profile = _viewModel.profile;
-    final nameController =
-        TextEditingController(text: profile?.displayName ?? '');
-    final handleController =
-        TextEditingController(text: profile?.username ?? '');
-    final campusController =
-        TextEditingController(text: profile?.campusTag ?? '');
-    final websiteController =
-        TextEditingController(text: profile?.websiteUrl ?? '');
-    final bioController = TextEditingController(text: profile?.bio ?? '');
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        final bottomInset = MediaQuery.of(sheetContext).viewInsets.bottom;
-        return ListenableBuilder(
-          listenable: _viewModel,
-          builder: (sheetContext, _) {
-            final theme = Theme.of(sheetContext);
-            final hasExistingBanner =
-                (profile?.bannerUrl ?? '').trim().isNotEmpty;
-            final showBannerUrl =
-                hasExistingBanner && !_viewModel.clearBanner;
-            final hasBannerPreview =
-                _viewModel.pendingBannerBytes != null || showBannerUrl;
-
-            return Padding(
-              padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + bottomInset),
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        'Edit Profile',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        height: 110,
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHigh,
-                          border: Border.all(
-                            color: theme.colorScheme.outlineVariant,
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            if (_viewModel.pendingBannerBytes != null)
-                              Image.memory(
-                                _viewModel.pendingBannerBytes!,
-                                fit: BoxFit.cover,
-                              )
-                            else if (showBannerUrl)
-                              Image.network(
-                                profile!.bannerUrl!.trim(),
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const Center(
-                                  child: Icon(Icons.broken_image_outlined),
-                                ),
-                              )
-                            else
-                              Center(
-                                child: Text(
-                                  'No banner image',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        TextButton.icon(
-                          onPressed:
-                              _viewModel.isSaving ? null : _viewModel.pickBanner,
-                          icon: const Icon(Icons.photo_library_outlined, size: 18),
-                          label: Text(
-                            hasBannerPreview ? 'Change Banner' : 'Add Banner',
-                          ),
-                        ),
-                        if (hasBannerPreview)
-                          TextButton(
-                            onPressed: _viewModel.isSaving
-                                ? null
-                                : _viewModel.clearSelectedBanner,
-                            child: Text(
-                              'Remove',
-                              style: TextStyle(color: theme.colorScheme.error),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Center(
-                      child: Column(
-                        children: [
-                          if (_viewModel.pendingAvatarBytes != null)
-                            Semantics(
-                              image: true,
-                              excludeSemantics: true,
-                              label: 'Selected profile photo preview',
-                              child: CircleAvatar(
-                                radius: 36,
-                                backgroundImage: MemoryImage(
-                                  _viewModel.pendingAvatarBytes!,
-                                ),
-                              ),
-                            )
-                          else
-                            UserAvatar(
-                              name: profile?.primaryLabel ?? 'Member',
-                              avatarUrl: profile?.avatarUrl,
-                              radius: 36,
-                            ),
-                          TextButton(
-                            onPressed: _viewModel.isSaving
-                                ? null
-                                : _viewModel.pickAvatar,
-                            child: const Text('Change Photo'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: nameController,
-                      autofillHints: const <String>[AutofillHints.name],
-                      decoration: const InputDecoration(
-                        labelText: 'Name',
-                        hintText: 'Aditya Kumar',
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: handleController,
-                      autofillHints: const <String>[AutofillHints.username],
-                      decoration: const InputDecoration(
-                        labelText: 'Username (optional)',
-                        hintText: 'a8ityakumar',
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: campusController,
-                      decoration: const InputDecoration(
-                        labelText: 'Details / Campus (optional)',
-                        hintText: '18, Ghaziabad, ABESIT',
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: bioController,
-                      minLines: 3,
-                      maxLines: 5,
-                      decoration: const InputDecoration(
-                        labelText: 'Bio (optional)',
-                        hintText:
-                            'I\'m a software developer\n• Sharing projects\n• Campus life',
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: websiteController,
-                      keyboardType: TextInputType.url,
-                      decoration: const InputDecoration(
-                        labelText: 'Link (optional)',
-                        hintText: 'github.com/username',
-                      ),
-                    ),
-                    if (_viewModel.errorMessage != null) ...[
-                      const SizedBox(height: 12),
-                      Semantics(
-                        container: true,
-                        liveRegion: true,
-                        child: Text(
-                          _viewModel.errorMessage!,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.error,
-                          ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 18),
-                    FilledButton(
-                      onPressed: _viewModel.isSaving
-                          ? null
-                          : () async {
-                              final ok = await _viewModel.save(
-                                displayName: nameController.text,
-                                campusTag: campusController.text,
-                                username: handleController.text,
-                                bio: bioController.text,
-                                websiteUrl: websiteController.text,
-                              );
-                              if (ok && sheetContext.mounted) {
-                                final updatedProfile = _viewModel.profile;
-                                if (updatedProfile != null) {
-                                  await widget.accountRepository
-                                      ?.updateProfileSnapshot(updatedProfile);
-                                }
-                                if (sheetContext.mounted) {
-                                  Navigator.of(sheetContext).pop();
-                                }
-                                await widget.feedViewModel
-                                    .refresh(silent: true);
-                              }
-                            },
-                      child: _viewModel.isSaving
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                semanticsLabel: 'Saving profile',
-                              ),
-                            )
-                          : const Text('Save Profile'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
+    await EditProfileSheet.show(
+      context,
+      viewModel: _viewModel,
+      accountRepository: widget.accountRepository,
+      feedViewModel: widget.feedViewModel,
     );
-
-    _viewModel.discardDraftMedia();
-    nameController.dispose();
-    handleController.dispose();
-    campusController.dispose();
-    websiteController.dispose();
-    bioController.dispose();
   }
 
   @override

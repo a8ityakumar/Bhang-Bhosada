@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:open_campus/data/repositories/auth_repository.dart';
+import 'package:open_campus/data/repositories/feed_repository.dart';
+import 'package:open_campus/data/repositories/profile_repository.dart';
+import 'package:open_campus/domain/models/activity_notification.dart';
 import 'package:open_campus/domain/models/app_profile.dart';
 import 'package:open_campus/domain/models/media_kind.dart';
 import 'package:open_campus/domain/models/post.dart';
@@ -7,7 +11,73 @@ import 'package:open_campus/ui/core/theme/app_theme.dart';
 import 'package:open_campus/ui/core/utils/count_formatter.dart';
 import 'package:open_campus/ui/core/widgets/liquid_glass.dart';
 import 'package:open_campus/ui/core/widgets/role_badge.dart';
+import 'package:open_campus/ui/features/feed/view_models/feed_view_model.dart';
+import 'package:open_campus/ui/features/profile/views/author_profile_page.dart';
 import 'package:open_campus/ui/features/profile/views/profile_header_widgets.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class _FakeRealtimeChannel extends Fake implements RealtimeChannel {
+  @override
+  Future<String> unsubscribe([Duration? timeout]) async => 'ok';
+}
+
+class _FakeUser extends Fake implements User {
+  @override
+  String get id => 'u1';
+
+  @override
+  String? get email => 'aditya@campus.edu';
+}
+
+class _FakeAuthRepository extends Fake implements AuthRepository {
+  @override
+  Stream<AuthState> get authChanges => const Stream<AuthState>.empty();
+
+  @override
+  User? get currentUser => _FakeUser();
+
+  @override
+  bool get isSignedIn => true;
+}
+
+class _FakeProfileRepository extends Fake implements ProfileRepository {
+  @override
+  RealtimeChannel watchFollowChanges(void Function() onChanged) =>
+      _FakeRealtimeChannel();
+
+  @override
+  Future<Set<String>> getFollowingIds(String userId) async => const <String>{};
+
+  @override
+  Future<AppProfile?> getProfile(String userId) async => const AppProfile(
+        id: 'u1',
+        displayName: 'Aditya Kumar',
+        username: 'a8ityakumar',
+        campusTag: '18, Ghaziabad, ABESIT',
+      );
+
+  @override
+  Future<({int followers, int following})> getFollowCounts(
+          String userId) async =>
+      (followers: 10900, following: 107);
+}
+
+class _FakeFeedRepository extends Fake implements FeedRepository {
+  @override
+  RealtimeChannel watchFeedChanges(void Function() onChanged) =>
+      _FakeRealtimeChannel();
+
+  @override
+  Future<List<Post>> getPosts({MediaKind? mediaKind, String? authorId}) async =>
+      const <Post>[];
+
+  @override
+  Future<List<Post>> getBookmarkedPosts() async => const <Post>[];
+
+  @override
+  Future<List<ActivityNotification>> getNotifications() async =>
+      const <ActivityNotification>[];
+}
 
 void main() {
   const sampleProfile = AppProfile(
@@ -285,5 +355,44 @@ void main() {
     } finally {
       handle.dispose();
     }
+  });
+
+  testWidgets(
+      'Own AuthorProfilePage enables Edit button and opens Edit Profile sheet',
+      (WidgetTester tester) async {
+    final authRepo = _FakeAuthRepository();
+    final profileRepo = _FakeProfileRepository();
+    final feedRepo = _FakeFeedRepository();
+    final feedViewModel = FeedViewModel(
+      feedRepository: feedRepo,
+      authRepository: authRepo,
+      profileRepository: profileRepo,
+    );
+    await feedViewModel.initialize();
+    addTearDown(feedViewModel.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: AuthorProfilePage(
+          author: sampleProfile,
+          feedRepository: feedRepo,
+          authRepository: authRepo,
+          feedViewModel: feedViewModel,
+          profileRepository: profileRepo,
+          onEnsureSignedIn: () async => true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit'), findsOneWidget);
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Profile'), findsOneWidget);
+    expect(find.text('Save Profile'), findsOneWidget);
+    expect(find.text('Add Banner'), findsOneWidget);
+    expect(find.text('Change Photo'), findsOneWidget);
   });
 }
