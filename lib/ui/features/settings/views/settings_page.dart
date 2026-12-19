@@ -16,7 +16,7 @@ class SettingsPage extends StatefulWidget {
     this.onSwitchAccount,
     this.onLogOut,
     this.onDeleteAccount,
-    this.appVersion = 'v2.12.0',
+    this.appVersion = 'v2.12.1',
   });
 
   /// Optional controller override (defaults to [AppSettingsController.instance]).
@@ -409,11 +409,9 @@ class _SettingsGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0C0D10) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-      ),
+    return Material(
+      color: isDark ? const Color(0xFF0C0D10) : Colors.white,
+      borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: Column(
         mainAxisSize: MainAxisSize.min,
