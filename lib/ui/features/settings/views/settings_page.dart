@@ -16,7 +16,7 @@ class SettingsPage extends StatefulWidget {
     this.onSwitchAccount,
     this.onLogOut,
     this.onDeleteAccount,
-    this.appVersion = 'v2.12.3',
+    this.appVersion = 'v2.12.4',
   });
 
   /// Optional controller override (defaults to [AppSettingsController.instance]).

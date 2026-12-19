@@ -296,8 +296,18 @@ void main() {
         lessThanOrEqualTo(0),
       );
 
-      // Scrolling back up from mid-page slides the merged header right back down.
+      // Scrolling back up moves the merged header down 1:1 with the drag offset.
+      final double hiddenTop =
+          tester.getTopLeft(find.byType(FrostedGlassHeader)).dy;
       await tester.drag(find.byType(ListView), const Offset(0, 120));
+      await tester.pumpAndSettle();
+      final double partialTop =
+          tester.getTopLeft(find.byType(FrostedGlassHeader)).dy;
+      expect(partialTop, greaterThan(hiddenTop));
+      expect(partialTop, lessThanOrEqualTo(0));
+
+      // Scrolling further up brings the header all the way back to y = 0.
+      await tester.drag(find.byType(ListView), const Offset(0, 180));
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(find.byType(FrostedGlassHeader)).dy, 0);
     },
