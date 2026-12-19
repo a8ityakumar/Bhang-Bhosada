@@ -5,6 +5,7 @@ import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/widgets/file_attachment_card.dart';
 import '../../../core/widgets/frosted_glass.dart';
+import '../../../core/widgets/image_carousel_view.dart';
 import '../view_models/composer_view_model.dart';
 
 /// Minimal modal sheet for composing text posts and uploading any file.
@@ -103,7 +104,12 @@ class _ComposerSheetState extends State<ComposerSheet> {
     return ListenableBuilder(
       listenable: _viewModel,
       builder: (context, _) {
-        final attachment = _viewModel.attachment;
+        final attachments = _viewModel.attachments;
+        final isImageSlideshow = attachments.isNotEmpty &&
+            attachments.every(
+              (item) =>
+                  item.mediaKind == MediaKind.image && item.bytes != null,
+            );
         return Padding(
           padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + bottomInset),
           child: SingleChildScrollView(
@@ -135,44 +141,37 @@ class _ComposerSheetState extends State<ComposerSheet> {
                       decoration: const InputDecoration(
                         labelText: 'Post caption',
                         hintText:
-                            'Share a thought, notes, photo, video, or any file...',
+                            'Share a thought, notes, photos, video, or any file...',
                       ),
                     ),
                   ),
-                  if (attachment != null) ...[
+                  if (attachments.isNotEmpty) ...[
                     const SizedBox(height: 14),
-                    if (attachment.mediaKind == MediaKind.image &&
-                        attachment.bytes != null)
-                      Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(14),
-                            child: Image.memory(
-                              attachment.bytes!,
-                              height: 200,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                              semanticLabel:
-                                  'Selected image preview: ${attachment.fileName}',
-                            ),
-                          ),
-                          Positioned(
-                            top: 8,
-                            right: 8,
-                            child: IconButton.filled(
-                              tooltip: 'Remove attachment',
-                              onPressed: _viewModel.clearAttachment,
-                              icon: const Icon(Icons.close_rounded, size: 18),
-                            ),
-                          ),
-                        ],
+                    if (isImageSlideshow)
+                      ImageSlideshowView(
+                        height: 210,
+                        borderRadius: 14,
+                        itemCount: attachments.length,
+                        onRemoveSlide: _viewModel.isUploading
+                            ? null
+                            : _viewModel.removeAttachmentAt,
+                        itemBuilder: (context, index) {
+                          final item = attachments[index];
+                          return Image.memory(
+                            item.bytes!,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            semanticLabel:
+                                'Selected image ${index + 1} of ${attachments.length}: ${item.fileName}',
+                          );
+                        },
                       )
                     else
                       FileAttachmentCard(
-                        fileName: attachment.fileName,
-                        mediaKind: attachment.mediaKind,
-                        fileSizeLabel: attachment.sizeLabel,
-                        mimeType: attachment.mimeType,
+                        fileName: attachments.first.fileName,
+                        mediaKind: attachments.first.mediaKind,
+                        fileSizeLabel: attachments.first.sizeLabel,
+                        mimeType: attachments.first.mimeType,
                         trailing: IconButton(
                           tooltip: 'Remove attachment',
                           onPressed: _viewModel.clearAttachment,
@@ -204,8 +203,12 @@ class _ComposerSheetState extends State<ComposerSheet> {
                           onPressed: _viewModel.isUploading
                               ? null
                               : _viewModel.pickImageFromGallery,
-                          icon: const Icon(Icons.image_outlined, size: 18),
-                          label: const Text('Photo'),
+                          icon: const Icon(Icons.photo_library_outlined, size: 18),
+                          label: Text(
+                            isImageSlideshow
+                                ? 'Add Photos (${attachments.length}/${ComposerViewModel.maxCarouselImages})'
+                                : 'Photos',
+                          ),
                         ),
                         OutlinedButton.icon(
                           onPressed: _viewModel.isUploading

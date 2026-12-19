@@ -17,6 +17,25 @@ import '../models/profile_api_model.dart';
 import '../services/media_processing_service.dart';
 import '../services/supabase_service.dart';
 
+/// Photo payload item for multi-image slideshow uploads.
+class CarouselImageInput {
+  /// Creates a [CarouselImageInput].
+  const CarouselImageInput({
+    required this.bytes,
+    required this.fileName,
+    this.mimeType,
+  });
+
+  /// Raw selected image bytes.
+  final Uint8List bytes;
+
+  /// Original file name.
+  final String fileName;
+
+  /// Optional MIME type override.
+  final String? mimeType;
+}
+
 /// Repository handling feed retrieval, media uploads (ImageKit/B2/Supabase),
 /// likes, bookmarks, and comments.
 class FeedRepository {
@@ -72,6 +91,7 @@ class FeedRepository {
     String? fileName,
     String? explicitMimeType,
     String? localFilePath,
+    List<CarouselImageInput>? imageFiles,
     void Function(String status)? onProgress,
   }) async {
     final user = _service.currentUser;
@@ -80,18 +100,71 @@ class FeedRepository {
     }
 
     String? mediaUrl;
+    List<String>? mediaUrls;
     String? storagePath;
     String? mimeType;
     int? fileSizeBytes;
     String? savedFileName = fileName != null ? p.basename(fileName) : null;
     var mediaKind = MediaKind.text;
 
+    final hasCarouselImages = imageFiles != null && imageFiles.isNotEmpty;
     final hasFileInput = (fileBytes != null ||
             (localFilePath != null && localFilePath.trim().isNotEmpty)) &&
         fileName != null &&
         fileName.trim().isNotEmpty;
 
-    if (hasFileInput) {
+    if (hasCarouselImages) {
+      mediaKind = MediaKind.image;
+      final uploadedUrls = <String>[];
+      final uploadedIds = <String>[];
+      var totalSize = 0;
+
+      for (var i = 0; i < imageFiles.length; i++) {
+        final item = imageFiles[i];
+        final baseName = p.basename(item.fileName);
+        final detectedMime = item.mimeType ??
+            lookupMimeType(
+              baseName,
+              headerBytes: item.bytes.take(32).toList(),
+            ) ??
+            'image/jpeg';
+
+        onProgress?.call(
+          imageFiles.length > 1
+              ? 'Optimizing photo ${i + 1}/${imageFiles.length}…'
+              : 'Optimizing photo…',
+        );
+        final processed = await _mediaProcessor.compressPhoto(
+          bytes: item.bytes,
+          fileName: baseName,
+          mimeType: detectedMime,
+          maxWidth: 1080,
+          quality: 80,
+        );
+
+        onProgress?.call(
+          imageFiles.length > 1
+              ? 'Uploading photo ${i + 1}/${imageFiles.length}…'
+              : 'Uploading photo…',
+        );
+        final uploaded = await _service.uploadImageToImageKit(
+          bytes: processed.bytes,
+          fileName: processed.fileName,
+        );
+        uploadedUrls.add(uploaded.url);
+        if (uploaded.fileId != null && uploaded.fileId!.isNotEmpty) {
+          uploadedIds.add(uploaded.fileId!);
+        }
+        totalSize += processed.bytes.lengthInBytes;
+        savedFileName ??= processed.fileName;
+        mimeType ??= processed.mimeType;
+      }
+
+      mediaUrl = uploadedUrls.first;
+      mediaUrls = uploadedUrls;
+      storagePath = uploadedIds.isNotEmpty ? uploadedIds.first : null;
+      fileSizeBytes = totalSize;
+    } else if (hasFileInput) {
       final baseName = p.basename(fileName);
       final safeName = baseName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
       final extension = p.extension(baseName);
@@ -200,6 +273,7 @@ class FeedRepository {
       caption: caption,
       mediaKind: mediaKind.dbValue,
       mediaUrl: mediaUrl,
+      mediaUrls: mediaUrls,
       storagePath: storagePath,
       fileName: savedFileName,
       fileSizeBytes: fileSizeBytes,

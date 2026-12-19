@@ -6,6 +6,7 @@ import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/widgets/file_attachment_card.dart';
 import '../../../core/widgets/frosted_glass.dart';
+import '../../../core/widgets/image_carousel_view.dart';
 import '../../auth/views/auth_sheet.dart';
 import '../view_models/composer_view_model.dart';
 
@@ -75,7 +76,12 @@ class _UploadPageState extends State<UploadPage> {
     return ListenableBuilder(
       listenable: _viewModel,
       builder: (context, _) {
-        final attachment = _viewModel.attachment;
+        final attachments = _viewModel.attachments;
+        final isImageSlideshow = attachments.isNotEmpty &&
+            attachments.every(
+              (item) =>
+                  item.mediaKind == MediaKind.image && item.bytes != null,
+            );
         return Scaffold(
           appBar: AppBar(
             title: Semantics(
@@ -96,13 +102,13 @@ class _UploadPageState extends State<UploadPage> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
                   Text(
-                    'Share photos (JPG/PNG/WebP/GIF), 60s MP4 videos, or PDFs, docs & files up to 50 MB.',
+                    'Share photos or slideshows (up to 10 JPG/PNG/WebP/GIF), 60s MP4 videos, or PDFs, docs & files up to 50 MB.',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: 16),
-                  if (attachment == null)
+                  if (attachments.isEmpty)
                     FrostedGlassSurface(
                       borderRadius: 20,
                       blurSigma: 16,
@@ -137,7 +143,7 @@ class _UploadPageState extends State<UploadPage> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Images, videos, PDFs, docs, audio, or archives',
+                            'Images, multi-photo slideshows, videos, PDFs, docs, audio, or archives',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -146,38 +152,31 @@ class _UploadPageState extends State<UploadPage> {
                         ],
                       ),
                     )
-                  else if (attachment.mediaKind == MediaKind.image &&
-                      attachment.bytes != null)
-                    Stack(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: Image.memory(
-                            attachment.bytes!,
-                            height: 240,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                            semanticLabel:
-                                'Selected image preview: ${attachment.fileName}',
-                          ),
-                        ),
-                        Positioned(
-                          top: 10,
-                          right: 10,
-                          child: IconButton.filled(
-                            tooltip: 'Remove attachment',
-                            onPressed: _viewModel.clearAttachment,
-                            icon: const Icon(Icons.close_rounded, size: 18),
-                          ),
-                        ),
-                      ],
+                  else if (isImageSlideshow)
+                    ImageSlideshowView(
+                      height: 240,
+                      borderRadius: 16,
+                      itemCount: attachments.length,
+                      onRemoveSlide: _viewModel.isUploading
+                          ? null
+                          : _viewModel.removeAttachmentAt,
+                      itemBuilder: (context, index) {
+                        final item = attachments[index];
+                        return Image.memory(
+                          item.bytes!,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          semanticLabel:
+                              'Selected image ${index + 1} of ${attachments.length}: ${item.fileName}',
+                        );
+                      },
                     )
                   else
                     FileAttachmentCard(
-                      fileName: attachment.fileName,
-                      mediaKind: attachment.mediaKind,
-                      fileSizeLabel: attachment.sizeLabel,
-                      mimeType: attachment.mimeType,
+                      fileName: attachments.first.fileName,
+                      mediaKind: attachments.first.mediaKind,
+                      fileSizeLabel: attachments.first.sizeLabel,
+                      mimeType: attachments.first.mimeType,
                       trailing: IconButton(
                         tooltip: 'Remove attachment',
                         onPressed: _viewModel.clearAttachment,
@@ -193,8 +192,12 @@ class _UploadPageState extends State<UploadPage> {
                         onPressed: _viewModel.isUploading
                             ? null
                             : _viewModel.pickImageFromGallery,
-                        icon: const Icon(Icons.image_outlined, size: 18),
-                        label: const Text('Photo'),
+                        icon: const Icon(Icons.photo_library_outlined, size: 18),
+                        label: Text(
+                          isImageSlideshow
+                              ? 'Add Photos (${attachments.length}/${ComposerViewModel.maxCarouselImages})'
+                              : 'Photos',
+                        ),
                       ),
                       OutlinedButton.icon(
                         onPressed: _viewModel.isUploading

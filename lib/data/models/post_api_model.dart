@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../domain/models/app_profile.dart';
 import '../../domain/models/media_kind.dart';
 import '../../domain/models/post.dart';
@@ -14,6 +16,7 @@ class PostApiModel {
     required this.createdAt,
     this.author,
     this.mediaUrl,
+    this.mediaUrls = const <String>[],
     this.storagePath,
     this.fileName,
     this.fileSizeBytes,
@@ -57,6 +60,12 @@ class PostApiModel {
       }
     }
 
+    final storagePath = json['storage_path'] as String?;
+    final parsedMediaUrls = _parseMediaUrls(
+      rawUrls: json['media_urls'],
+      fallbackStoragePath: storagePath,
+    );
+
     return PostApiModel(
       id: json['id'] as String,
       authorId: json['author_id'] as String,
@@ -67,7 +76,8 @@ class PostApiModel {
           ? ProfileApiModel.fromJson(profileJson)
           : null,
       mediaUrl: json['media_url'] as String?,
-      storagePath: json['storage_path'] as String?,
+      mediaUrls: parsedMediaUrls,
+      storagePath: storagePath,
       fileName: json['file_name'] as String?,
       fileSizeBytes: (json['file_size_bytes'] as num?)?.toInt(),
       mimeType: json['mime_type'] as String?,
@@ -98,6 +108,41 @@ class PostApiModel {
 
   /// Public URL for the attached file.
   final String? mediaUrl;
+
+  /// Ordered public URLs for multi-image slideshow posts.
+  final List<String> mediaUrls;
+
+  static const String _carouselFallbackPrefix = 'oc_carousel:';
+
+  static List<String> _parseMediaUrls({
+    required dynamic rawUrls,
+    required String? fallbackStoragePath,
+  }) {
+    if (rawUrls is List) {
+      final urls = rawUrls
+          .whereType<String>()
+          .map((u) => u.trim())
+          .where((u) => u.isNotEmpty)
+          .toList(growable: false);
+      if (urls.isNotEmpty) return urls;
+    }
+    if (fallbackStoragePath != null &&
+        fallbackStoragePath.startsWith(_carouselFallbackPrefix)) {
+      try {
+        final decoded = jsonDecode(
+          fallbackStoragePath.substring(_carouselFallbackPrefix.length),
+        );
+        if (decoded is List) {
+          return decoded
+              .whereType<String>()
+              .map((u) => u.trim())
+              .where((u) => u.isNotEmpty)
+              .toList(growable: false);
+        }
+      } catch (_) {}
+    }
+    return const <String>[];
+  }
 
   /// Object key inside the storage bucket.
   final String? storagePath;
@@ -139,6 +184,7 @@ class PostApiModel {
       mediaKind: MediaKind.fromDbValue(mediaKind),
       createdAt: createdAt,
       mediaUrl: mediaUrl,
+      mediaUrls: mediaUrls,
       storagePath: storagePath,
       fileName: fileName,
       fileSizeBytes: fileSizeBytes,

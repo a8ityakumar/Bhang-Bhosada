@@ -63,17 +63,30 @@ class ComposerViewModel extends ChangeNotifier {
         _mediaProcessor =
             mediaProcessingService ?? const MediaProcessingService();
 
+  /// Maximum number of images supported in a single slideshow post.
+  static const int maxCarouselImages = 10;
+
   final FeedRepository _feedRepository;
   final MediaProcessingService _mediaProcessor;
   final ImagePicker _imagePicker = ImagePicker();
 
-  PendingAttachment? _attachment;
+  final List<PendingAttachment> _attachments = <PendingAttachment>[];
   bool _isUploading = false;
   String? _statusMessage;
   String? _errorMessage;
 
-  /// Currently attached file, if any.
-  PendingAttachment? get attachment => _attachment;
+  /// Currently attached first file, if any.
+  PendingAttachment? get attachment =>
+      _attachments.isEmpty ? null : _attachments.first;
+
+  /// All currently staged attachments (supporting multi-image slideshows).
+  List<PendingAttachment> get attachments =>
+      List<PendingAttachment>.unmodifiable(_attachments);
+
+  /// Whether multiple images are queued as an Instagram-style slideshow.
+  bool get hasMultipleImages =>
+      _attachments.length > 1 &&
+      _attachments.every((item) => item.mediaKind == MediaKind.image);
 
   /// Whether compression or upload is currently running.
   bool get isUploading => _isUploading;
@@ -84,33 +97,59 @@ class ComposerViewModel extends ChangeNotifier {
   /// Latest validation or upload error message.
   String? get errorMessage => _errorMessage;
 
-  /// Opens the gallery picker for JPG/PNG/WebP/GIF photo selection.
+  /// Opens the gallery picker for single or multi-photo JPG/PNG/WebP/GIF selection.
   Future<void> pickImageFromGallery() async {
     _errorMessage = null;
     try {
-      final picked = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
+      final pickedList = await _imagePicker.pickMultiImage(
         imageQuality: 88,
+        limit: maxCarouselImages,
       );
-      if (picked == null) return;
+      if (pickedList.isEmpty) return;
 
-      final fileName = p.basename(picked.name);
-      if (!MediaUrlHelper.isAllowedImage(
-        fileName: fileName,
-        mimeType: picked.mimeType,
-      )) {
-        _errorMessage = MediaUrlHelper.unsupportedImageMessage;
-        notifyListeners();
-        return;
+      final currentlyImagesOnly = _attachments.isNotEmpty &&
+          _attachments.every((item) => item.mediaKind == MediaKind.image);
+      if (!currentlyImagesOnly) {
+        _attachments.clear();
       }
 
-      final bytes = await picked.readAsBytes();
-      _setAttachment(
-        fileName: fileName,
-        bytes: bytes,
-        filePath: picked.path,
-        explicitMime: picked.mimeType,
-      );
+      var rejectedCount = 0;
+      for (final picked in pickedList) {
+        if (_attachments.length >= maxCarouselImages) break;
+        final fileName = p.basename(picked.name);
+        if (!MediaUrlHelper.isAllowedImage(
+          fileName: fileName,
+          mimeType: picked.mimeType,
+        )) {
+          rejectedCount++;
+          continue;
+        }
+
+        final bytes = await picked.readAsBytes();
+        final mimeType = picked.mimeType ??
+            lookupMimeType(fileName, headerBytes: bytes.take(32).toList());
+        _attachments.add(
+          PendingAttachment(
+            fileName: fileName,
+            bytes: bytes,
+            filePath: picked.path,
+            fileSizeBytes: bytes.lengthInBytes,
+            mediaKind: MediaKind.image,
+            mimeType: mimeType,
+          ),
+        );
+      }
+
+      if (rejectedCount > 0 && _attachments.isEmpty) {
+        _errorMessage = MediaUrlHelper.unsupportedImageMessage;
+      } else if (rejectedCount > 0) {
+        _errorMessage =
+            'Skipped $rejectedCount unsupported file(s). ${MediaUrlHelper.unsupportedImageMessage}';
+      } else if (pickedList.length > maxCarouselImages) {
+        _errorMessage =
+            'You can add up to $maxCarouselImages photos per slideshow post.';
+      }
+      notifyListeners();
     } catch (_) {
       _errorMessage = 'Could not access photo library.';
       notifyListeners();
@@ -150,13 +189,17 @@ class ComposerViewModel extends ChangeNotifier {
       }
 
       final fileSize = await File(picked.path).length();
-      _attachment = PendingAttachment(
-        fileName: fileName,
-        mediaKind: MediaKind.video,
-        filePath: picked.path,
-        fileSizeBytes: fileSize,
-        mimeType: 'video/mp4',
-      );
+      _attachments
+        ..clear()
+        ..add(
+          PendingAttachment(
+            fileName: fileName,
+            mediaKind: MediaKind.video,
+            filePath: picked.path,
+            fileSizeBytes: fileSize,
+            mimeType: 'video/mp4',
+          ),
+        );
       notifyListeners();
     } catch (_) {
       _errorMessage = 'Could not access video library.';
@@ -218,13 +261,17 @@ class ComposerViewModel extends ChangeNotifier {
             return;
           }
           final fileSize = await File(path).length();
-          _attachment = PendingAttachment(
-            fileName: fileName,
-            mediaKind: MediaKind.video,
-            filePath: path,
-            fileSizeBytes: fileSize,
-            mimeType: 'video/mp4',
-          );
+          _attachments
+            ..clear()
+            ..add(
+              PendingAttachment(
+                fileName: fileName,
+                mediaKind: MediaKind.video,
+                filePath: path,
+                fileSizeBytes: fileSize,
+                mimeType: 'video/mp4',
+              ),
+            );
           notifyListeners();
           return;
         }
@@ -263,29 +310,41 @@ class ComposerViewModel extends ChangeNotifier {
       return;
     }
 
-    _attachment = PendingAttachment(
-      fileName: fileName,
-      bytes: bytes,
-      filePath: filePath,
-      fileSizeBytes: bytes.lengthInBytes,
-      mediaKind: kind,
-      mimeType: mimeType,
-    );
+    _attachments
+      ..clear()
+      ..add(
+        PendingAttachment(
+          fileName: fileName,
+          bytes: bytes,
+          filePath: filePath,
+          fileSizeBytes: bytes.lengthInBytes,
+          mediaKind: kind,
+          mimeType: mimeType,
+        ),
+      );
     notifyListeners();
   }
 
-  /// Clears the currently selected attachment.
+  /// Removes a single attachment at [index] (used for multi-image slideshows).
+  void removeAttachmentAt(int index) {
+    if (index < 0 || index >= _attachments.length) return;
+    _attachments.removeAt(index);
+    _errorMessage = null;
+    notifyListeners();
+  }
+
+  /// Clears all selected attachments.
   void clearAttachment() {
-    _attachment = null;
+    _attachments.clear();
     _errorMessage = null;
     _statusMessage = null;
     notifyListeners();
   }
 
-  /// Uploads any pending attachment and publishes a new [Post].
+  /// Uploads any pending attachment(s) and publishes a new [Post].
   Future<Post?> publish(String caption) async {
     final trimmed = caption.trim();
-    if (trimmed.isEmpty && _attachment == null) {
+    if (trimmed.isEmpty && _attachments.isEmpty) {
       _errorMessage = 'Write something or attach a file to post.';
       notifyListeners();
       return null;
@@ -293,24 +352,42 @@ class ComposerViewModel extends ChangeNotifier {
 
     _isUploading = true;
     _errorMessage = null;
-    _statusMessage = _attachment?.mediaKind == MediaKind.video
+    _statusMessage = _attachments.length == 1 &&
+            _attachments.first.mediaKind == MediaKind.video
         ? 'Processing video…'
         : 'Uploading…';
     notifyListeners();
 
     try {
+      final isMultiPhoto = _attachments.isNotEmpty &&
+          _attachments.every(
+            (item) => item.mediaKind == MediaKind.image && item.bytes != null,
+          );
+      final single = _attachments.isEmpty ? null : _attachments.first;
+
       final created = await _feedRepository.createPost(
         caption: trimmed,
-        fileBytes: _attachment?.bytes,
-        fileName: _attachment?.fileName,
-        explicitMimeType: _attachment?.mimeType,
-        localFilePath: _attachment?.filePath,
+        imageFiles: isMultiPhoto
+            ? _attachments
+                .map(
+                  (item) => CarouselImageInput(
+                    bytes: item.bytes!,
+                    fileName: item.fileName,
+                    mimeType: item.mimeType,
+                  ),
+                )
+                .toList(growable: false)
+            : null,
+        fileBytes: isMultiPhoto ? null : single?.bytes,
+        fileName: isMultiPhoto ? null : single?.fileName,
+        explicitMimeType: isMultiPhoto ? null : single?.mimeType,
+        localFilePath: isMultiPhoto ? null : single?.filePath,
         onProgress: (status) {
           _statusMessage = status;
           notifyListeners();
         },
       );
-      _attachment = null;
+      _attachments.clear();
       return created;
     } on MediaValidationException catch (error) {
       _errorMessage = error.message;

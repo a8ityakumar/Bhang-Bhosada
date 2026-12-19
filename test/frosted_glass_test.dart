@@ -261,15 +261,19 @@ void main() {
 
       expect(find.byType(FrostedGlassHeader), findsOneWidget);
 
+      final double initialFilterTop =
+          tester.getTopLeft(find.text('All')).dy;
       final double initialFirstPostTop =
           tester.getTopLeft(find.text('Campus update #0')).dy;
       final double headerBottom =
           tester.getBottomLeft(find.byType(FrostedGlassHeader)).dy;
+      expect(initialFilterTop, greaterThanOrEqualTo(headerBottom));
       expect(initialFirstPostTop, greaterThanOrEqualTo(headerBottom));
 
       await tester.drag(find.byType(ListView), const Offset(0, -350));
       await tester.pumpAndSettle();
 
+      expect(find.text('All'), findsNothing);
       final double scrolledThirdPostTop =
           tester.getTopLeft(find.text('Campus update #1')).dy;
       expect(scrolledThirdPostTop, lessThan(headerBottom));

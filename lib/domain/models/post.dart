@@ -15,6 +15,7 @@ class Post {
     required this.mediaKind,
     required this.createdAt,
     this.mediaUrl,
+    this.mediaUrls = const <String>[],
     this.storagePath,
     this.fileName,
     this.fileSizeBytes,
@@ -47,6 +48,17 @@ class Post {
   /// The public URL for the uploaded attachment, if any.
   final String? mediaUrl;
 
+  /// Ordered public URLs for multi-image slideshow posts.
+  final List<String> mediaUrls;
+
+  /// Resolved ordered list of image URLs for single or multi-image posts.
+  List<String> get imageUrls {
+    if (mediaKind != MediaKind.image) return const <String>[];
+    if (mediaUrls.isNotEmpty) return mediaUrls;
+    final single = mediaUrl?.trim() ?? '';
+    return single.isNotEmpty ? <String>[single] : const <String>[];
+  }
+
   /// The object path inside Supabase Storage, if any.
   final String? storagePath;
 
@@ -77,6 +89,7 @@ class Post {
   /// Whether this post includes a file or media attachment.
   bool get hasAttachment =>
       (mediaUrl != null && mediaUrl!.isNotEmpty) ||
+      mediaUrls.isNotEmpty ||
       (mediaKind == MediaKind.video &&
           storagePath != null &&
           storagePath!.isNotEmpty);
@@ -97,6 +110,7 @@ class Post {
       mediaKind: mediaKind,
       createdAt: createdAt,
       mediaUrl: mediaUrl,
+      mediaUrls: mediaUrls,
       storagePath: storagePath,
       fileName: fileName,
       fileSizeBytes: fileSizeBytes,

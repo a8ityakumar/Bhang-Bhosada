@@ -34,7 +34,7 @@ class SupabaseService {
   static String _buildPostSelect({required bool includeExtended}) {
     final profileCols =
         includeExtended ? _profileColumns : _legacyProfileColumns;
-    final pinCol = includeExtended ? 'is_pinned,' : '';
+    final extendedCols = includeExtended ? 'is_pinned, media_urls,' : '';
     return '''
     id,
     author_id,
@@ -45,7 +45,7 @@ class SupabaseService {
     file_name,
     file_size_bytes,
     mime_type,
-    $pinCol
+    $extendedCols
     created_at,
     profiles!posts_author_id_fkey($profileCols),
     post_likes(user_id),
@@ -579,27 +579,41 @@ class SupabaseService {
     required String caption,
     required String mediaKind,
     String? mediaUrl,
+    List<String>? mediaUrls,
     String? storagePath,
     String? fileName,
     int? fileSizeBytes,
     String? mimeType,
   }) {
-    return _withSchemaFallback(
-      (ext) => _client
+    final cleanedUrls = mediaUrls
+        ?.map((u) => u.trim())
+        .where((u) => u.isNotEmpty)
+        .toList(growable: false);
+
+    return _withSchemaFallback((ext) {
+      final resolvedStoragePath = (!ext &&
+              cleanedUrls != null &&
+              cleanedUrls.length > 1)
+          ? 'oc_carousel:${jsonEncode(cleanedUrls)}'
+          : storagePath;
+      final payload = <String, dynamic>{
+        'author_id': authorId,
+        'caption': caption.trim(),
+        'media_kind': mediaKind,
+        'media_url': mediaUrl,
+        if (ext && cleanedUrls != null && cleanedUrls.isNotEmpty)
+          'media_urls': cleanedUrls,
+        'storage_path': resolvedStoragePath,
+        'file_name': fileName,
+        'file_size_bytes': fileSizeBytes,
+        'mime_type': mimeType,
+      };
+      return _client
           .from('posts')
-          .insert({
-            'author_id': authorId,
-            'caption': caption.trim(),
-            'media_kind': mediaKind,
-            'media_url': mediaUrl,
-            'storage_path': storagePath,
-            'file_name': fileName,
-            'file_size_bytes': fileSizeBytes,
-            'mime_type': mimeType,
-          })
+          .insert(payload)
           .select(_buildPostSelect(includeExtended: ext))
-          .single(),
-    );
+          .single();
+    });
   }
 
   /// Pins or unpins a post (enforced server-side for `owner` and `admin` roles).

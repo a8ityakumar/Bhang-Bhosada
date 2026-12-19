@@ -331,6 +331,15 @@ void main() {
       expect(find.text('10.9k'), findsOneWidget);
       expect(find.text('107'), findsOneWidget);
 
+      final screenWidth = tester.getSize(find.byType(Scaffold)).width;
+      final avatarRect = tester.getRect(
+        find.bySemanticsLabel('Change profile photo'),
+      );
+      expect(avatarRect.center.dx, greaterThan(screenWidth / 2));
+
+      final bannerBadgeRect = tester.getRect(find.text('Add banner'));
+      expect(bannerBadgeRect.center.dx, lessThan(screenWidth / 2));
+
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));

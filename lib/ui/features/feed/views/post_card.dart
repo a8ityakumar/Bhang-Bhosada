@@ -7,6 +7,7 @@ import '../../../../domain/models/post.dart';
 import '../../../core/utils/count_formatter.dart';
 import '../../../core/widgets/file_attachment_card.dart';
 import '../../../core/widgets/frosted_glass.dart';
+import '../../../core/widgets/image_carousel_view.dart';
 import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/user_avatar.dart';
 
@@ -243,89 +244,43 @@ class PostCard extends StatelessWidget {
               ],
               if (post.hasAttachment) ...[
                 if (post.caption.trim().isNotEmpty) const SizedBox(height: 10),
-                if (post.mediaKind == MediaKind.image)
+                if (post.mediaKind == MediaKind.image &&
+                    post.imageUrls.isNotEmpty)
                   Semantics(
                     button: true,
                     image: true,
                     excludeSemantics: true,
-                    label:
-                        'Open image attachment ${post.fileName ?? ''}'.trim(),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: onOpenAttachment,
+                    label: post.imageUrls.length > 1
+                        ? 'Open ${post.imageUrls.length} image slideshow'
+                        : 'Open image attachment ${post.fileName ?? ''}'.trim(),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainer,
                         borderRadius: BorderRadius.circular(18),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.surfaceContainer,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                              color: theme.colorScheme.outlineVariant,
-                              width: 0.8,
-                            ),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(17.5),
-                            child: Stack(
-                              children: [
-                                ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    minHeight: 160,
-                                    maxHeight: 360,
-                                  ),
-                                  child: Image.network(
-                                    MediaUrlHelper.thumbnailUrl(post.mediaUrl!),
-                                    width: double.infinity,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) =>
-                                        FileAttachmentCard(
-                                      fileName: post.fileName ?? 'Image',
-                                      mediaKind: MediaKind.image,
-                                      fileSizeLabel: post.formattedFileSize,
-                                      onTap: onOpenAttachment,
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  top: 10,
-                                  right: 10,
-                                  child: FrostedGlassSurface(
-                                    borderRadius: 12,
-                                    blurSigma: 12,
-                                    tintColor: const Color(0xFF0C0D10),
-                                    backgroundOpacity: 0.40,
-                                    borderColor:
-                                        Colors.white.withValues(alpha: 0.20),
-                                    showShadow: false,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 9,
-                                      vertical: 5,
-                                    ),
-                                    child: const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.photo_library_outlined,
-                                          size: 13,
-                                          color: Colors.white,
-                                        ),
-                                        SizedBox(width: 4),
-                                        Text(
-                                          '1',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                        border: Border.all(
+                          color: theme.colorScheme.outlineVariant,
+                          width: 0.8,
                         ),
+                      ),
+                      child: ImageSlideshowView(
+                        height: 290,
+                        borderRadius: 17.5,
+                        itemCount: post.imageUrls.length,
+                        onTapSlide: (_) => onOpenAttachment(),
+                        itemBuilder: (context, index) {
+                          final url = post.imageUrls[index];
+                          return Image.network(
+                            MediaUrlHelper.thumbnailUrl(url),
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => FileAttachmentCard(
+                              fileName: post.fileName ?? 'Image',
+                              mediaKind: MediaKind.image,
+                              fileSizeLabel: post.formattedFileSize,
+                              onTap: onOpenAttachment,
+                            ),
+                          );
+                        },
                       ),
                     ),
                   )

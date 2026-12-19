@@ -145,7 +145,7 @@ class ProfileBannerHeader extends StatelessWidget {
                         if (isOwnProfile || hasBanner)
                           Positioned(
                             bottom: 10,
-                            right: 16,
+                            left: 16,
                             child: FrostedGlassSurface(
                               borderRadius: 12,
                               blurSigma: 12,
@@ -199,7 +199,7 @@ class ProfileBannerHeader extends StatelessWidget {
               ),
             ),
             Positioned(
-              left: 16,
+              right: 16,
               bottom: -46,
               child: Container(
                 padding: const EdgeInsets.all(4),
@@ -236,43 +236,54 @@ class ProfileBannerHeader extends StatelessWidget {
           ],
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 54, 16, 0),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  profile.primaryLabel,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.4,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 40),
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 112),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          profile.primaryLabel,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.4,
+                          ),
+                        ),
+                      ),
+                      if (showHandleSubline) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          profile.handleLabel,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontSize: 14.5,
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                      if (profile.campusTag.trim().isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          profile.campusTag.trim(),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),
-              if (showHandleSubline) ...[
-                const SizedBox(height: 2),
-                Text(
-                  profile.handleLabel,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontSize: 14.5,
-                    color: scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-              if (profile.campusTag.trim().isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  profile.campusTag.trim(),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurface,
-                  ),
-                ),
-              ],
               if (profile.bio.trim().isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(
@@ -1070,12 +1081,11 @@ class MediaMosaicGrid extends StatelessWidget {
       ),
       itemBuilder: (context, index) {
         final post = posts[index];
-        final isImage = post.mediaKind == MediaKind.image &&
-            post.mediaUrl != null &&
-            post.mediaUrl!.isNotEmpty;
+        final imageUrls = post.imageUrls;
+        final isImage = post.mediaKind == MediaKind.image && imageUrls.isNotEmpty;
         final videoThumb = MediaUrlHelper.videoThumbnailUrl(post, width: 720);
         final previewUrl = isImage
-            ? MediaUrlHelper.thumbnailUrl(post.mediaUrl!, width: 720)
+            ? MediaUrlHelper.thumbnailUrl(imageUrls.first, width: 720)
             : videoThumb;
         final title = (post.fileName != null && post.fileName!.trim().isNotEmpty)
             ? post.fileName!.trim()
@@ -1107,6 +1117,42 @@ class MediaMosaicGrid extends StatelessWidget {
                           badgeBg: badgeBg,
                         ),
                       ),
+                      if (isImage && imageUrls.length > 1)
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: FrostedGlassSurface(
+                            borderRadius: 10,
+                            blurSigma: 10,
+                            tintColor: const Color(0xFF0C0D10),
+                            backgroundOpacity: 0.45,
+                            borderColor: Colors.white.withValues(alpha: 0.2),
+                            showShadow: false,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 4,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.photo_library_outlined,
+                                  size: 12,
+                                  color: Colors.white,
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  '${imageUrls.length}',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       if (videoThumb != null)
                         Center(
                           child: Container(
