@@ -381,6 +381,8 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     expect(find.text('Riya Sharma started following you 👤'), findsNothing);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
     await auth.dispose();
   });
 }

@@ -259,5 +259,8 @@ void main() {
     await tester.tap(find.text('Yes'));
     await tester.pumpAndSettle();
     expect(exitAppCalled, isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 }

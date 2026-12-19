@@ -270,6 +270,7 @@ void main() {
       final accountRepo = AccountRepository(
         supabaseService: supabase,
         profileRepository: profiles,
+        secureStore: _MemorySecureAccountStore(),
       );
       await accountRepo.initialize();
       await accountRepo.recordActiveSession(
