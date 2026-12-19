@@ -14,6 +14,7 @@ import '../../chats/views/chat_thread_page.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/post_card.dart';
 import '../../feed/views/post_detail_sheet.dart';
+import '../../settings/views/settings_page.dart';
 import '../view_models/profile_view_model.dart';
 import 'admin_console_sheet.dart';
 import 'edit_profile_sheet.dart';
@@ -230,6 +231,26 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (isOwnProfile && widget.profileRepository != null) ...[
+                  ListTile(
+                    leading: const Icon(Icons.settings_outlined),
+                    title: const Text('Settings'),
+                    subtitle: const Text('Frosted glass, theme, privacy & account'),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => SettingsPage(
+                            onEditProfile: () => _openEditProfile(profile),
+                            onLogOut: () async {
+                              await widget.authRepository.signOut();
+                              if (mounted) Navigator.of(context).maybePop();
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const Divider(height: 8),
                   ListTile(
                     leading: const Icon(Icons.edit_outlined),
                     title: const Text('Edit Profile & Banner'),

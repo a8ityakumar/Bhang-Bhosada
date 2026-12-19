@@ -19,6 +19,7 @@ import '../../auth/views/auth_sheet.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/post_card.dart';
 import '../../feed/views/post_detail_sheet.dart';
+import '../../settings/views/settings_page.dart';
 import '../view_models/profile_view_model.dart';
 import 'admin_console_sheet.dart';
 import 'author_profile_page.dart';
@@ -341,6 +342,30 @@ class _ProfilePageState extends State<ProfilePage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                ListTile(
+                  leading: const Icon(Icons.settings_outlined),
+                  title: const Text('Settings'),
+                  subtitle: const Text('Frosted glass, theme, privacy & account'),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => SettingsPage(
+                          showOnlineStatus: _viewModel.showOnlineStatus,
+                          onToggleOnlineStatus:
+                              _viewModel.togglePresenceVisibility,
+                          onEditProfile: _openEditProfile,
+                          onSwitchAccount: widget.accountRepository != null
+                              ? _openAccountSwitcher
+                              : null,
+                          onLogOut: _handleSignOut,
+                          onDeleteAccount: _confirmDeleteAccount,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(height: 8),
                 ListTile(
                   leading: const Icon(Icons.edit_outlined),
                   title: const Text('Edit Profile & Banner'),

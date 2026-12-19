@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/config/app_settings_controller.dart';
 import 'core/config/supabase_config.dart';
 import 'data/repositories/account_repository.dart';
 import 'data/repositories/auth_repository.dart';
@@ -35,6 +36,7 @@ Future<void> main() async {
     profileRepository: profileRepository,
   );
   await accountRepository.initialize();
+  await AppSettingsController.instance.load();
 
   runApp(
     OpenCampusApp(
@@ -105,12 +107,14 @@ class _OpenCampusAppState extends State<OpenCampusApp> {
   Widget build(BuildContext context) {
     final showAppShell = widget.authRepository.isSignedIn || _browsingAsGuest;
 
-    return MaterialApp(
-      title: 'OpenCampus',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: ThemeMode.system,
+    return ListenableBuilder(
+      listenable: AppSettingsController.instance,
+      builder: (context, _) => MaterialApp(
+        title: 'OpenCampus',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: AppSettingsController.instance.themeMode,
       home: AnimatedSwitcher(
         duration: const Duration(milliseconds: 240),
         child: showAppShell
@@ -130,6 +134,7 @@ class _OpenCampusAppState extends State<OpenCampusApp> {
                   setState(() => _browsingAsGuest = true);
                 },
               ),
+      ),
       ),
     );
   }

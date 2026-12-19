@@ -2,6 +2,8 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/config/app_settings_controller.dart';
+
 /// Returns [normal] when animations are enabled, or [Duration.zero] when the
 /// user enabled reduced motion in system accessibility settings.
 Duration frostedMotionDuration(
@@ -85,91 +87,102 @@ class FrostedGlassSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final highContrast = MediaQuery.maybeHighContrastOf(context) == true;
-    final radius = BorderRadius.circular(borderRadius);
+    return ListenableBuilder(
+      listenable: AppSettingsController.instance,
+      builder: (context, _) {
+        final settings = AppSettingsController.instance;
+        final resolvedSigma = settings.effectiveSigma(blurSigma);
+        final useSolidFallback = !settings.frostedEnabled || resolvedSigma <= 0;
 
-    final baseTint = tintColor ??
-        (isDark ? const Color(0xFF16171B) : const Color(0xFFFFFFFF));
-    final opacity = highContrast
-        ? (isDark ? 0.92 : 0.94)
-        : (backgroundOpacity ?? (isDark ? 0.40 : 0.56));
-    final fillColor = baseTint.withValues(alpha: opacity.clamp(0.0, 1.0));
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        final highContrast = MediaQuery.maybeHighContrastOf(context) == true;
+        final radius = BorderRadius.circular(borderRadius);
 
-    final hairlineColor = borderColor ??
-        (isDark
-            ? Colors.white.withValues(alpha: highContrast ? 0.28 : 0.07)
-            : Colors.black.withValues(alpha: highContrast ? 0.24 : 0.05));
+        final baseTint = tintColor ??
+            (isDark ? const Color(0xFF16171B) : const Color(0xFFFFFFFF));
+        final opacity = (highContrast || useSolidFallback)
+            ? (isDark ? 0.94 : 0.96)
+            : (backgroundOpacity ?? (isDark ? 0.40 : 0.56));
+        final fillColor = baseTint.withValues(alpha: opacity.clamp(0.0, 1.0));
 
-    final diffusionOverlay = isDark
-        ? Colors.white.withValues(alpha: 0.03)
-        : Colors.white.withValues(alpha: 0.18);
+        final hairlineColor = borderColor ??
+            (isDark
+                ? Colors.white.withValues(alpha: highContrast ? 0.28 : 0.07)
+                : Colors.black.withValues(alpha: highContrast ? 0.24 : 0.05));
 
-    final inner =
-        padding != null ? Padding(padding: padding!, child: child) : child;
+        final diffusionOverlay = useSolidFallback
+            ? Colors.transparent
+            : (isDark
+                ? Colors.white.withValues(alpha: 0.03)
+                : Colors.white.withValues(alpha: 0.18));
 
-    final panel = DecoratedBox(
-      decoration: BoxDecoration(
-        color: fillColor,
-        borderRadius: radius,
-        border: showBorder
-            ? Border.all(
-                color: hairlineColor,
-                width: 0.6,
-              )
-            : null,
-      ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: diffusionOverlay,
-          borderRadius: radius,
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: onTap != null
-              ? InkWell(
-                  onTap: onTap,
-                  borderRadius: radius,
-                  splashColor: (isDark ? Colors.white : Colors.black)
-                      .withValues(alpha: 0.08),
-                  highlightColor: (isDark ? Colors.white : Colors.black)
-                      .withValues(alpha: 0.05),
-                  child: inner,
-                )
-              : inner,
-        ),
-      ),
-    );
+        final inner =
+            padding != null ? Padding(padding: padding!, child: child) : child;
 
-    final clipped = ClipRRect(
-      borderRadius: radius,
-      child: highContrast || blurSigma <= 0
-          ? panel
-          : BackdropFilter(
-              filter: ImageFilter.blur(
-                sigmaX: blurSigma,
-                sigmaY: blurSigma,
-                tileMode: TileMode.clamp,
-              ),
-              child: panel,
-            ),
-    );
-
-    if (!showShadow) return clipped;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.34 : 0.06),
-            blurRadius: isDark ? 18 : 16,
-            offset: const Offset(0, 6),
+        final panel = DecoratedBox(
+          decoration: BoxDecoration(
+            color: fillColor,
+            borderRadius: radius,
+            border: showBorder
+                ? Border.all(
+                    color: hairlineColor,
+                    width: 0.6,
+                  )
+                : null,
           ),
-        ],
-      ),
-      child: clipped,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: diffusionOverlay,
+              borderRadius: radius,
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: onTap != null
+                  ? InkWell(
+                      onTap: onTap,
+                      borderRadius: radius,
+                      splashColor: (isDark ? Colors.white : Colors.black)
+                          .withValues(alpha: 0.08),
+                      highlightColor: (isDark ? Colors.white : Colors.black)
+                          .withValues(alpha: 0.05),
+                      child: inner,
+                    )
+                  : inner,
+            ),
+          ),
+        );
+
+        final clipped = ClipRRect(
+          borderRadius: radius,
+          child: highContrast || useSolidFallback
+              ? panel
+              : BackdropFilter(
+                  filter: ImageFilter.blur(
+                    sigmaX: resolvedSigma,
+                    sigmaY: resolvedSigma,
+                    tileMode: TileMode.clamp,
+                  ),
+                  child: panel,
+                ),
+        );
+
+        if (!showShadow) return clipped;
+
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.34 : 0.06),
+                blurRadius: isDark ? 18 : 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: clipped,
+        );
+      },
     );
   }
 }
@@ -561,39 +574,53 @@ class FrostedGlassHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final highContrast = MediaQuery.maybeHighContrastOf(context) == true;
+    return ListenableBuilder(
+      listenable: AppSettingsController.instance,
+      builder: (context, _) {
+        final settings = AppSettingsController.instance;
+        final resolvedSigma = settings.effectiveSigma(blurSigma);
+        final useSolidFallback = !settings.frostedEnabled || resolvedSigma <= 0;
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        final highContrast = MediaQuery.maybeHighContrastOf(context) == true;
 
-    final body = DecoratedBox(
-      decoration: BoxDecoration(
-        color: (isDark ? const Color(0xFF000000) : theme.scaffoldBackgroundColor)
-            .withValues(alpha: highContrast ? 0.94 : (isDark ? 0.72 : 0.78)),
-        border: showBottomBorder
-            ? Border(
-                bottom: BorderSide(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.04)
-                      : Colors.black.withValues(alpha: 0.04),
-                  width: 0.5,
-                ),
-              )
-            : null,
-      ),
-      child: child,
-    );
-
-    return ClipRect(
-      child: highContrast || blurSigma <= 0
-          ? body
-          : BackdropFilter(
-              filter: ImageFilter.blur(
-                sigmaX: blurSigma,
-                sigmaY: blurSigma,
-                tileMode: TileMode.clamp,
-              ),
-              child: body,
+        final body = DecoratedBox(
+          decoration: BoxDecoration(
+            color: (isDark
+                    ? const Color(0xFF000000)
+                    : theme.scaffoldBackgroundColor)
+                .withValues(
+              alpha: (highContrast || useSolidFallback)
+                  ? 0.98
+                  : (isDark ? 0.72 : 0.78),
             ),
+            border: showBottomBorder
+                ? Border(
+                    bottom: BorderSide(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.04)
+                          : Colors.black.withValues(alpha: 0.04),
+                      width: 0.5,
+                    ),
+                  )
+                : null,
+          ),
+          child: child,
+        );
+
+        return ClipRect(
+          child: highContrast || useSolidFallback
+              ? body
+              : BackdropFilter(
+                  filter: ImageFilter.blur(
+                    sigmaX: resolvedSigma,
+                    sigmaY: resolvedSigma,
+                    tileMode: TileMode.clamp,
+                  ),
+                  child: body,
+                ),
+        );
+      },
     );
   }
 }
