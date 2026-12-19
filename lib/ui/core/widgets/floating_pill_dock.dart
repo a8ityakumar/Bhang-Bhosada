@@ -59,16 +59,16 @@ class FloatingPillDock extends StatelessWidget {
         child: Center(
           child: FrostedGlassSurface(
             borderRadius: 999,
-            blurSigma: 16,
+            blurSigma: 20,
             tintColor: isDark ? const Color(0xFF141519) : Colors.white,
-            backgroundOpacity: isDark ? 0.38 : 0.62,
+            backgroundOpacity: isDark ? 0.42 : 0.64,
             showBorder: false,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (var i = 0; i < destinations.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 4),
+                  if (i > 0) const SizedBox(width: 6),
                   _DockIconButton(
                     destination: destinations[i],
                     selected: i == selectedIndex,
@@ -100,10 +100,9 @@ class _DockIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final duration = frostedMotionDuration(context);
     final activeColor = theme.colorScheme.onSurface;
-    final inactiveColor = theme.colorScheme.onSurfaceVariant;
+    final inactiveColor = theme.colorScheme.onSurface.withValues(alpha: 0.48);
 
     return Semantics(
       button: true,
@@ -114,31 +113,30 @@ class _DockIconButton extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(24),
-          child: AnimatedContainer(
-            duration: duration,
-            curve: Curves.easeOutCubic,
-            width: 54,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 48,
             height: 48,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              color: selected
-                  ? (isDark
-                      ? Colors.white.withValues(alpha: 0.12)
-                      : Colors.black.withValues(alpha: 0.08))
-                  : Colors.transparent,
-            ),
-            child: Center(
-              child: AnimatedScale(
-                scale: selected ? 1.05 : 1.0,
-                duration: duration,
-                curve: Curves.easeOutCubic,
-                child: Icon(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
                   selected ? destination.selectedIcon : destination.icon,
                   size: 24,
                   color: selected ? activeColor : inactiveColor,
                 ),
-              ),
+                const SizedBox(height: 3),
+                AnimatedContainer(
+                  duration: duration,
+                  curve: Curves.easeOutCubic,
+                  width: selected ? 4 : 0,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: activeColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -156,8 +154,10 @@ class _DockCreateButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final bg = isDark ? Colors.white : theme.colorScheme.primary;
-    final fg = isDark ? Colors.black : Colors.white;
+    final bg = isDark
+        ? Colors.white.withValues(alpha: 0.14)
+        : Colors.black.withValues(alpha: 0.08);
+    final fg = theme.colorScheme.onSurface;
 
     return Semantics(
       button: true,
@@ -165,13 +165,7 @@ class _DockCreateButton extends StatelessWidget {
       label: 'Create post or upload',
       child: Material(
         color: bg,
-        shape: CircleBorder(
-          side: BorderSide(
-            color: (isDark ? Colors.white : Colors.black)
-                .withValues(alpha: 0.16),
-            width: 0.9,
-          ),
-        ),
+        shape: const CircleBorder(),
         child: InkWell(
           onTap: onTap,
           customBorder: const CircleBorder(),
@@ -179,7 +173,7 @@ class _DockCreateButton extends StatelessWidget {
             width: 48,
             height: 48,
             child: Center(
-              child: Icon(Icons.add_rounded, size: 26, color: fg),
+              child: Icon(Icons.add_rounded, size: 24, color: fg),
             ),
           ),
         ),
