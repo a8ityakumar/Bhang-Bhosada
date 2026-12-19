@@ -263,83 +263,85 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
           child: Column(
             children: [
               FrostedGlassHeader(
-                padding: const EdgeInsets.fromLTRB(6, 6, 12, 8),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Back',
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-                    ),
-                    const SizedBox(width: 2),
-                    Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        UserAvatar(
-                          name: widget.peer.primaryLabel,
-                          avatarUrl: widget.peer.avatarUrl,
-                          radius: 19,
-                        ),
-                        if (isOnline)
-                          Positioned(
-                            right: -1,
-                            bottom: -1,
-                            child: Container(
-                              width: 11,
-                              height: 11,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF22C55E),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: theme.scaffoldBackgroundColor,
-                                  width: 2,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 6, 12, 8),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Back',
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+                      ),
+                      const SizedBox(width: 2),
+                      Stack(
+                        clipBehavior: Clip.none,
                         children: [
-                          Text(
-                            widget.peer.primaryLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: scheme.onSurface,
-                            ),
+                          UserAvatar(
+                            name: widget.peer.primaryLabel,
+                            avatarUrl: widget.peer.avatarUrl,
+                            radius: 19,
                           ),
-                          if (statusText.isNotEmpty)
-                            Text(
-                              statusText,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: isOnline
-                                    ? const Color(0xFF22C55E)
-                                    : scheme.onSurfaceVariant,
-                                fontWeight:
-                                    isOnline ? FontWeight.w600 : FontWeight.w500,
-                              ),
-                            )
-                          else if ((widget.peer.username ?? '').trim().isNotEmpty)
-                            Text(
-                              widget.peer.handleLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
+                          if (isOnline)
+                            Positioned(
+                              right: -1,
+                              bottom: -1,
+                              child: Container(
+                                width: 11,
+                                height: 11,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF22C55E),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: theme.scaffoldBackgroundColor,
+                                    width: 2,
+                                  ),
+                                ),
                               ),
                             ),
                         ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              widget.peer.primaryLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: scheme.onSurface,
+                              ),
+                            ),
+                            if (statusText.isNotEmpty)
+                              Text(
+                                statusText,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: isOnline
+                                      ? const Color(0xFF22C55E)
+                                      : scheme.onSurfaceVariant,
+                                  fontWeight:
+                                      isOnline ? FontWeight.w600 : FontWeight.w500,
+                                ),
+                              )
+                            else if ((widget.peer.username ?? '').trim().isNotEmpty)
+                              Text(
+                                widget.peer.handleLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               Expanded(
