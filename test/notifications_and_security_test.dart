@@ -117,6 +117,8 @@ class _FakeProfileRepository extends Fake implements ProfileRepository {
 class _FakeFeedRepository extends Fake implements FeedRepository {
   void Function(Map<String, dynamic>)? onRealtimeNotification;
   int unreadCount = 2;
+  List<ActivityNotification> notificationsToReturn =
+      const <ActivityNotification>[];
   int removedChannels = 0;
   String? lastMarkedReadId;
   bool markedAllRead = false;
@@ -162,7 +164,7 @@ class _FakeFeedRepository extends Fake implements FeedRepository {
 
   @override
   Future<List<ActivityNotification>> getNotifications() async =>
-      const <ActivityNotification>[];
+      notificationsToReturn;
 
   @override
   Future<void> markNotificationRead(String notificationId) async {
@@ -383,6 +385,104 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
+    await auth.dispose();
+  });
+
+  test(
+      'FeedViewModel still emits popup when refresh fetched notification before Realtime INSERT',
+      () async {
+    final auth = _FakeAuthRepository();
+    final profile = _FakeProfileRepository();
+    final feed = _FakeFeedRepository();
+    final vm = FeedViewModel(
+      feedRepository: feed,
+      authRepository: auth,
+      profileRepository: profile,
+    );
+
+    final initialNotif = ActivityNotification(
+      id: 'notif-initial',
+      kind: ActivityKind.like,
+      actor: const AppProfile(
+        id: 'u2',
+        displayName: 'Riya Sharma',
+        username: 'riya',
+      ),
+      createdAt: DateTime.now().subtract(const Duration(minutes: 10)),
+      postId: 'p0',
+      isRead: false,
+    );
+    feed.notificationsToReturn = <ActivityNotification>[initialNotif];
+    feed.unreadCount = 1;
+    await vm.initialize();
+
+    final popups = <ActivityNotification>[];
+    final sub = vm.liveNotifications.listen(popups.add);
+
+    // Initial seeded notification must NOT pop up if Realtime replays it.
+    feed.onRealtimeNotification!(<String, dynamic>{
+      'id': 'notif-initial',
+      'user_id': 'u1',
+      'actor_id': 'u2',
+      'type': 'like',
+      'post_id': 'p0',
+      'is_read': false,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(popups, isEmpty);
+
+    // Simulate auto-refresh fetching a brand-new notification BEFORE Realtime fires.
+    final raceNotif = ActivityNotification(
+      id: 'notif-race',
+      kind: ActivityKind.comment,
+      actor: const AppProfile(
+        id: 'u2',
+        displayName: 'Riya Sharma',
+        username: 'riya',
+      ),
+      createdAt: DateTime.now(),
+      postId: 'p0',
+      isRead: false,
+    );
+    feed.notificationsToReturn = <ActivityNotification>[raceNotif, initialNotif];
+    feed.unreadCount = 2;
+    await vm.refresh(silent: true);
+    expect(vm.notifications.length, 2);
+    expect(vm.unreadNotificationCount, 2);
+
+    // Now Realtime INSERT arrives for notif-race -> popup MUST fire once,
+    // without duplicating list entry or double-counting unread badge.
+    feed.onRealtimeNotification!(<String, dynamic>{
+      'id': 'notif-race',
+      'user_id': 'u1',
+      'actor_id': 'u2',
+      'type': 'comment',
+      'post_id': 'p0',
+      'is_read': false,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(popups.length, 1);
+    expect(popups.single.id, 'notif-race');
+    expect(vm.notifications.length, 2);
+    expect(vm.unreadNotificationCount, 2);
+
+    // Firing the same event again must NOT show a duplicate popup.
+    feed.onRealtimeNotification!(<String, dynamic>{
+      'id': 'notif-race',
+      'user_id': 'u1',
+      'actor_id': 'u2',
+      'type': 'comment',
+      'post_id': 'p0',
+      'is_read': false,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(popups.length, 1);
+
+    await sub.cancel();
+    vm.dispose();
     await auth.dispose();
   });
 }

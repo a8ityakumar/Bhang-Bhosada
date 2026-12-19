@@ -38,6 +38,8 @@ class FeedViewModel extends ChangeNotifier {
   String? _subscribedNotificationUserId;
   final StreamController<ActivityNotification> _liveNotificationController =
       StreamController<ActivityNotification>.broadcast();
+  final Set<String> _popupShownIds = <String>{};
+  bool _hasSeededPopupIds = false;
 
   AppProfile? _currentProfile;
   List<Post> _allPosts = const <Post>[];
@@ -361,6 +363,10 @@ class FeedViewModel extends ChangeNotifier {
         _hasMorePosts = firstPage.length >= FeedRepository.defaultPageSize;
         _followingIds = results[1] as Set<String>;
         _notifications = results[2] as List<ActivityNotification>;
+        if (!_hasSeededPopupIds) {
+          _popupShownIds.addAll(_notifications.map((n) => n.id));
+          _hasSeededPopupIds = true;
+        }
         _currentProfile = results[3] as AppProfile?;
         _unreadNotificationCount = results[4] as int;
         if (_currentProfile != null) {
@@ -417,6 +423,8 @@ class FeedViewModel extends ChangeNotifier {
       final existing = _notificationChannel;
       _notificationChannel = null;
       _subscribedNotificationUserId = null;
+      _popupShownIds.clear();
+      _hasSeededPopupIds = false;
       if (existing != null) {
         await _feedRepository.removeRealtimeChannel(existing);
       }
@@ -431,6 +439,8 @@ class FeedViewModel extends ChangeNotifier {
     final previous = _notificationChannel;
     _notificationChannel = null;
     _subscribedNotificationUserId = userId;
+    _popupShownIds.clear();
+    _hasSeededPopupIds = false;
     if (previous != null) {
       await _feedRepository.removeRealtimeChannel(previous);
     }
@@ -447,7 +457,11 @@ class FeedViewModel extends ChangeNotifier {
     if (id == null || actorId == null) return;
     if (recipientId != null && recipientId != currentUserId) return;
     if (actorId == currentUserId) return;
-    if (_notifications.any((item) => item.id == id)) return;
+
+    final isRead = record['is_read'] == true;
+    final alreadyInList = _notifications.any((item) => item.id == id);
+    final shouldShowPopup = !_popupShownIds.contains(id) && !isRead;
+    if (alreadyInList && !shouldShowPopup) return;
 
     AppProfile actor = AppProfile(id: actorId, displayName: 'Member');
     try {
@@ -465,7 +479,6 @@ class FeedViewModel extends ChangeNotifier {
     final createdAt = createdRaw != null
         ? (DateTime.tryParse(createdRaw)?.toLocal() ?? DateTime.now())
         : DateTime.now();
-    final isRead = record['is_read'] == true;
 
     final item = ActivityNotification(
       id: id,
@@ -477,12 +490,17 @@ class FeedViewModel extends ChangeNotifier {
       isRead: isRead,
     );
 
-    _notifications = <ActivityNotification>[item, ..._notifications];
-    if (!isRead) {
-      _unreadNotificationCount += 1;
+    if (!alreadyInList && !_notifications.any((n) => n.id == id)) {
+      _notifications = <ActivityNotification>[item, ..._notifications];
+      if (!isRead) {
+        _unreadNotificationCount += 1;
+      }
+      notifyListeners();
     }
-    _liveNotificationController.add(item);
-    notifyListeners();
+
+    if (shouldShowPopup && _popupShownIds.add(id)) {
+      _liveNotificationController.add(item);
+    }
   }
 
   /// Marks [item] read locally and persists `is_read = true` to Supabase.

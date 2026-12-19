@@ -1,0 +1,138 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../domain/models/app_profile.dart';
+import '../../domain/models/direct_message.dart';
+import '../../domain/models/user_presence.dart';
+import '../models/profile_api_model.dart';
+import '../services/supabase_service.dart';
+import 'profile_repository.dart';
+
+/// Repository managing direct message conversations, sends, deletes, and realtime updates.
+class ChatRepository {
+  /// Creates a [ChatRepository].
+  ChatRepository({
+    required SupabaseService supabaseService,
+    required ProfileRepository profileRepository,
+  })  : _service = supabaseService,
+        _profileRepository = profileRepository;
+
+  final SupabaseService _service;
+  final ProfileRepository _profileRepository;
+
+  /// Loads deduplicated conversation summaries for [userId] ordered newest-first,
+  /// hydrated with peer profiles and online presence from `user_presence`.
+  Future<List<ChatConversationSummary>> getConversations(
+    String userId, {
+    int limit = 200,
+  }) async {
+    final rows = await _service.fetchDirectMessagesForUser(
+      userId,
+      limit: limit,
+    );
+    if (rows.isEmpty) return const <ChatConversationSummary>[];
+
+    final latestByPeer = <String, DirectMessage>{};
+    for (final row in rows) {
+      final msg = DirectMessage.fromJson(row);
+      final peerId = msg.senderId == userId ? msg.recipientId : msg.senderId;
+      if (peerId.isEmpty || peerId == userId) continue;
+      latestByPeer.putIfAbsent(peerId, () => msg);
+    }
+
+    if (latestByPeer.isEmpty) return const <ChatConversationSummary>[];
+
+    final peerIds = latestByPeer.keys.toList(growable: false);
+    final profilesById = <String, AppProfile>{};
+    try {
+      final profileRows = await _service.fetchProfilesByIds(peerIds);
+      for (final row in profileRows) {
+        final profile = ProfileApiModel.fromJson(row).toDomain();
+        profilesById[profile.id] = profile;
+      }
+    } catch (_) {
+      // Fallback to minimal profile placeholders if lookup temporarily fails.
+    }
+
+    final presenceResults = await Future.wait<UserPresence?>(
+      peerIds.map((peerId) => _profileRepository.getUserPresence(peerId)),
+    );
+
+    final summaries = <ChatConversationSummary>[];
+    for (var i = 0; i < peerIds.length; i++) {
+      final peerId = peerIds[i];
+      final msg = latestByPeer[peerId]!;
+      final peer = profilesById[peerId] ??
+          AppProfile(id: peerId, displayName: 'Member');
+      summaries.add(
+        ChatConversationSummary(
+          peer: peer,
+          lastMessage: msg.body,
+          lastMessageAt: msg.createdAt,
+          lastMessageIsMine: msg.senderId == userId,
+          presence: presenceResults[i],
+        ),
+      );
+    }
+
+    summaries.sort((a, b) => b.lastMessageAt.compareTo(a.lastMessageAt));
+    return summaries;
+  }
+
+  /// Fetches message history between [userId] and [peerId] ordered oldest-first.
+  Future<List<DirectMessage>> getMessages({
+    required String userId,
+    required String peerId,
+    int limit = 100,
+  }) async {
+    final rows = await _service.fetchConversationMessages(
+      userId: userId,
+      peerId: peerId,
+      limit: limit,
+    );
+    return rows.map(DirectMessage.fromJson).toList(growable: false);
+  }
+
+  /// Sends a direct message from [senderId] to [recipientId].
+  Future<DirectMessage> sendMessage({
+    required String senderId,
+    required String recipientId,
+    required String body,
+  }) async {
+    final trimmed = body.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('Message cannot be empty.');
+    }
+    if (trimmed.length > 2000) {
+      throw ArgumentError('Message cannot exceed 2000 characters.');
+    }
+    final row = await _service.sendDirectMessage(
+      senderId: senderId,
+      recipientId: recipientId,
+      body: trimmed,
+    );
+    return DirectMessage.fromJson(row);
+  }
+
+  /// Deletes a direct message by [messageId] (sender only).
+  Future<void> deleteMessage(String messageId) {
+    return _service.deleteDirectMessage(messageId);
+  }
+
+  /// Subscribes to incoming direct messages addressed to [userId].
+  RealtimeChannel watchIncomingMessages(
+    String userId,
+    void Function(DirectMessage message) onMessage, {
+    String? channelSuffix,
+  }) {
+    return _service.subscribeToDirectMessages(
+      userId,
+      (record) => onMessage(DirectMessage.fromJson(record)),
+      channelSuffix: channelSuffix,
+    );
+  }
+
+  /// Removes a previously created Realtime channel.
+  Future<String> removeRealtimeChannel(RealtimeChannel channel) {
+    return _service.removeRealtimeChannel(channel);
+  }
+}

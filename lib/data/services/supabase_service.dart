@@ -1084,4 +1084,81 @@ class SupabaseService {
         .eq('user_id', userId)
         .maybeSingle();
   }
+
+  /// Fetches recent direct messages involving [userId] ordered newest-first.
+  Future<List<Map<String, dynamic>>> fetchDirectMessagesForUser(
+    String userId, {
+    int limit = 200,
+  }) async {
+    final rows = await _client
+        .from('direct_messages')
+        .select('id, sender_id, recipient_id, body, created_at')
+        .or('sender_id.eq.$userId,recipient_id.eq.$userId')
+        .order('created_at', ascending: false)
+        .limit(limit);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  /// Fetches messages exchanged between [userId] and [peerId] ordered oldest-first.
+  Future<List<Map<String, dynamic>>> fetchConversationMessages({
+    required String userId,
+    required String peerId,
+    int limit = 100,
+  }) async {
+    final rows = await _client
+        .from('direct_messages')
+        .select('id, sender_id, recipient_id, body, created_at')
+        .or(
+          'and(sender_id.eq.$userId,recipient_id.eq.$peerId),'
+          'and(sender_id.eq.$peerId,recipient_id.eq.$userId)',
+        )
+        .order('created_at', ascending: true)
+        .limit(limit);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  /// Inserts a direct message from [senderId] to [recipientId].
+  Future<Map<String, dynamic>> sendDirectMessage({
+    required String senderId,
+    required String recipientId,
+    required String body,
+  }) {
+    return _client
+        .from('direct_messages')
+        .insert(<String, dynamic>{
+          'sender_id': senderId,
+          'recipient_id': recipientId,
+          'body': body.trim(),
+        })
+        .select('id, sender_id, recipient_id, body, created_at')
+        .single();
+  }
+
+  /// Deletes a direct message by [messageId] (RLS restricts to sender).
+  Future<void> deleteDirectMessage(String messageId) {
+    return _client.from('direct_messages').delete().eq('id', messageId);
+  }
+
+  /// Subscribes to real-time INSERT events on `public.direct_messages` sent to [userId].
+  RealtimeChannel subscribeToDirectMessages(
+    String userId,
+    void Function(Map<String, dynamic> newRecord) onMessage, {
+    String? channelSuffix,
+  }) {
+    final suffix = channelSuffix ?? DateTime.now().microsecondsSinceEpoch;
+    return _client
+        .channel('direct_messages-$userId-$suffix')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'direct_messages',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'recipient_id',
+            value: userId,
+          ),
+          callback: (payload) => onMessage(payload.newRecord),
+        )
+        .subscribe();
+  }
 }

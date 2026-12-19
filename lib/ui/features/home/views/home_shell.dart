@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../data/repositories/account_repository.dart';
 import '../../../../data/repositories/auth_repository.dart';
+import '../../../../data/repositories/chat_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/activity_notification.dart';
@@ -14,6 +15,7 @@ import '../../../core/widgets/frosted_glass.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../auth/views/account_switcher_sheet.dart';
 import '../../auth/views/auth_sheet.dart';
+import '../../chats/views/chats_page.dart';
 import '../../composer/views/composer_sheet.dart';
 import '../../explore/views/explore_page.dart';
 import '../../feed/view_models/feed_view_model.dart';
@@ -30,6 +32,7 @@ class HomeShell extends StatefulWidget {
     required this.authRepository,
     required this.profileRepository,
     required this.feedRepository,
+    this.chatRepository,
     this.accountRepository,
     this.onExitApp,
   });
@@ -42,6 +45,9 @@ class HomeShell extends StatefulWidget {
 
   /// Repository managing posts, uploads, likes, bookmarks, and comments.
   final FeedRepository feedRepository;
+
+  /// Repository managing direct messages and live chat updates.
+  final ChatRepository? chatRepository;
 
   /// Repository managing saved multi-account sessions on this device.
   final AccountRepository? accountRepository;
@@ -63,7 +69,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _selectedIndex = 0;
   bool _isExitDialogOpen = false;
 
-  static const List<DockDestination> _destinations = <DockDestination>[
+  static const List<DockDestination> _baseDestinations = <DockDestination>[
     DockDestination(
       label: 'Home',
       icon: Icons.home_outlined,
@@ -75,6 +81,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       selectedIcon: Icons.search_rounded,
     ),
   ];
+
+  static const DockDestination _chatsDestination = DockDestination(
+    label: 'Chats',
+    icon: Icons.chat_bubble_outline_rounded,
+    selectedIcon: Icons.chat_bubble_rounded,
+  );
+
+  List<DockDestination> get _destinations => widget.chatRepository != null
+      ? <DockDestination>[..._baseDestinations, _chatsDestination]
+      : _baseDestinations;
 
   @override
   void initState() {
@@ -154,6 +170,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             authRepository: widget.authRepository,
             feedViewModel: _feedViewModel,
             profileRepository: widget.profileRepository,
+            chatRepository: widget.chatRepository,
             onEnsureSignedIn: _ensureSignedIn,
           ),
         ),
@@ -326,6 +343,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         onEnsureSignedIn: _ensureSignedIn,
         onBackPressed: () => _selectTab(0),
       ),
+      if (widget.chatRepository != null)
+        ChatsPage(
+          authRepository: widget.authRepository,
+          profileRepository: widget.profileRepository,
+          chatRepository: widget.chatRepository!,
+          feedViewModel: _feedViewModel,
+          onEnsureSignedIn: _ensureSignedIn,
+          onOpenProfileTab: _openAccountPage,
+          onLongPressAccount:
+              widget.accountRepository != null ? _openAccountSwitcher : null,
+        ),
     ];
 
     return PopScope(

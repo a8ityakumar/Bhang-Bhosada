@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../data/repositories/auth_repository.dart';
+import '../../../../data/repositories/chat_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/app_profile.dart';
@@ -9,6 +10,7 @@ import '../../../../domain/models/post.dart';
 import '../../../../domain/models/user_presence.dart';
 import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/frosted_glass.dart';
+import '../../chats/views/chat_thread_page.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/post_card.dart';
 import '../../feed/views/post_detail_sheet.dart';
@@ -28,6 +30,7 @@ class AuthorProfilePage extends StatefulWidget {
     required this.feedViewModel,
     required this.onEnsureSignedIn,
     this.profileRepository,
+    this.chatRepository,
   });
 
   /// Profile of the member being viewed.
@@ -47,6 +50,9 @@ class AuthorProfilePage extends StatefulWidget {
 
   /// Optional repository for live follower/following counts & member lookup.
   final ProfileRepository? profileRepository;
+
+  /// Optional repository used to open direct message threads.
+  final ChatRepository? chatRepository;
 
   @override
   State<AuthorProfilePage> createState() => _AuthorProfilePageState();
@@ -138,6 +144,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
               authRepository: widget.authRepository,
               feedViewModel: widget.feedViewModel,
               profileRepository: widget.profileRepository,
+              chatRepository: widget.chatRepository,
               onEnsureSignedIn: widget.onEnsureSignedIn,
             ),
           ),
@@ -381,6 +388,29 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                                       ? () => _openEditProfile(profile)
                                       : null)
                                   : _handleToggleFollow,
+                              onMessageTap: !isOwnProfile &&
+                                      widget.chatRepository != null
+                                  ? () async {
+                                      if (!await widget.onEnsureSignedIn() ||
+                                          !mounted) {
+                                        return;
+                                      }
+                                      await Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => ChatThreadPage(
+                                            peer: profile,
+                                            chatRepository:
+                                                widget.chatRepository!,
+                                            authRepository:
+                                                widget.authRepository,
+                                            profileRepository:
+                                                widget.profileRepository,
+                                            initialPresence: _presence,
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  : null,
                             ),
                             if (authorPosts.isEmpty)
                               Padding(
