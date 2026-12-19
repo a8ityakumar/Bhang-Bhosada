@@ -68,7 +68,12 @@ class _FakeFeedRepository extends Fake implements FeedRepository {
       _FakeRealtimeChannel();
 
   @override
-  Future<List<Post>> getPosts({MediaKind? mediaKind, String? authorId}) async =>
+  Future<List<Post>> getPosts({
+    MediaKind? mediaKind,
+    String? authorId,
+    int offset = 0,
+    int limit = FeedRepository.defaultPageSize,
+  }) async =>
       const <Post>[];
 
   @override
@@ -77,6 +82,22 @@ class _FakeFeedRepository extends Fake implements FeedRepository {
   @override
   Future<List<ActivityNotification>> getNotifications() async =>
       const <ActivityNotification>[];
+
+  @override
+  Future<int> getUnreadNotificationCount() async => 0;
+
+  @override
+  RealtimeChannel watchUserNotifications(
+    String userId,
+    void Function(Map<String, dynamic> newRecord) onNotification,
+  ) =>
+      _FakeRealtimeChannel();
+
+  @override
+  Future<void> removeRealtimeChannel(RealtimeChannel channel) async {}
+
+  @override
+  Future<void> markAllNotificationsRead() async {}
 }
 
 void main() {

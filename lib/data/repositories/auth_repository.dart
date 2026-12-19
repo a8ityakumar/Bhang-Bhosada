@@ -28,6 +28,16 @@ class AuthRepository {
     await _service.signInWithEmail(email: email, password: password);
   }
 
+  /// Sends a password reset email link to [email].
+  Future<void> resetPasswordForEmail(String email) {
+    return _service.resetPasswordForEmail(email);
+  }
+
+  /// Permanently deletes the signed-in user's account on the server.
+  Future<void> deleteAccount() {
+    return _service.deleteOwnAccount();
+  }
+
   /// Creates a new account with [email], [password], and optional profile fields.
   ///
   /// Enforces permanent username uniqueness before registration when [username]

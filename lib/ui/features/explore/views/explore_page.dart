@@ -127,6 +127,9 @@ class _ExplorePageState extends State<ExplorePage> {
     for (final profile in _directoryProfiles) {
       byId[profile.id] = profile;
     }
+    for (final profile in widget.viewModel.serverSearchProfiles) {
+      byId[profile.id] = profile;
+    }
     for (final post in widget.viewModel.allPosts) {
       byId.putIfAbsent(post.author.id, () => post.author);
     }
@@ -156,7 +159,9 @@ class _ExplorePageState extends State<ExplorePage> {
   List<Post> _matchingPosts({String? collegeFilter}) {
     final query = widget.viewModel.searchQuery.trim().toLowerCase();
     final activeCollege = collegeFilter?.trim().toLowerCase();
-    return widget.viewModel.allPosts.where((post) {
+    final source =
+        query.isEmpty ? widget.viewModel.allPosts : widget.viewModel.posts;
+    return source.where((post) {
       if (activeCollege != null &&
           activeCollege.isNotEmpty &&
           post.author.campusTag.trim().toLowerCase() != activeCollege) {

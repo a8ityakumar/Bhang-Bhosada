@@ -1,27 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
+import '../../../../domain/models/user_presence.dart';
 import '../../../core/utils/count_formatter.dart';
+import '../../../core/utils/safe_url_launcher.dart';
 import '../../../../core/utils/media_url_helper.dart';
 import '../../../core/widgets/frosted_glass.dart';
 import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/user_avatar.dart';
 
 Future<void> _openProfileWebsite(BuildContext context, String rawUrl) async {
-  final trimmed = rawUrl.trim();
-  if (trimmed.isEmpty) return;
-  final withScheme = trimmed.contains('://') ? trimmed : 'https://$trimmed';
-  final uri = Uri.tryParse(withScheme);
-  if (uri != null && await canLaunchUrl(uri)) {
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  } else if (context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Could not open website link.')),
-    );
-  }
+  await SafeUrlLauncher.openHttpsUrl(
+    context,
+    rawUrl,
+    allowImplicitHttps: true,
+  );
 }
 
 /// Editorial banner profile header modeled after the OpenCampus Accounts mockup:
@@ -38,6 +33,7 @@ class ProfileBannerHeader extends StatelessWidget {
     this.isFollowing = false,
     this.followBusy = false,
     this.bannerBusy = false,
+    this.presence,
     this.onBannerTap,
     this.onAvatarTap,
     this.onPrimaryAction,
@@ -65,6 +61,9 @@ class ProfileBannerHeader extends StatelessWidget {
 
   /// Whether a banner upload/removal is currently running.
   final bool bannerBusy;
+
+  /// Optional online / last-seen presence for this profile.
+  final UserPresence? presence;
 
   /// Called when tapping the banner (or its top-right corner button).
   final VoidCallback? onBannerTap;
@@ -201,36 +200,58 @@ class ProfileBannerHeader extends StatelessWidget {
             Positioned(
               right: 16,
               bottom: -46,
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: theme.scaffoldBackgroundColor,
-                  shape: BoxShape.circle,
-                ),
-                child: onAvatarTap != null
-                    ? Semantics(
-                        button: true,
-                        label: 'Change profile photo',
-                        child: Material(
-                          type: MaterialType.circle,
-                          color: Colors.transparent,
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: onAvatarTap,
-                            child: UserAvatar(
-                              name: profile.primaryLabel,
-                              avatarUrl: profile.avatarUrl,
-                              radius: 46,
-                              decorative: true,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: theme.scaffoldBackgroundColor,
+                      shape: BoxShape.circle,
+                    ),
+                    child: onAvatarTap != null
+                        ? Semantics(
+                            button: true,
+                            label: 'Change profile photo',
+                            child: Material(
+                              type: MaterialType.circle,
+                              color: Colors.transparent,
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: onAvatarTap,
+                                child: UserAvatar(
+                                  name: profile.primaryLabel,
+                                  avatarUrl: profile.avatarUrl,
+                                  radius: 46,
+                                  decorative: true,
+                                ),
+                              ),
                             ),
+                          )
+                        : UserAvatar(
+                            name: profile.primaryLabel,
+                            avatarUrl: profile.avatarUrl,
+                            radius: 46,
+                          ),
+                  ),
+                  if (presence != null && presence!.isOnlineAt())
+                    Positioned(
+                      right: 6,
+                      bottom: 6,
+                      child: Container(
+                        width: 16,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF22C55E),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: theme.scaffoldBackgroundColor,
+                            width: 2.5,
                           ),
                         ),
-                      )
-                    : UserAvatar(
-                        name: profile.primaryLabel,
-                        avatarUrl: profile.avatarUrl,
-                        radius: 46,
                       ),
+                    ),
+                ],
               ),
             ),
           ],
@@ -267,6 +288,38 @@ class ProfileBannerHeader extends StatelessWidget {
                             color: scheme.onSurfaceVariant,
                             fontWeight: FontWeight.w500,
                           ),
+                        ),
+                      ],
+                      if (presence != null &&
+                          presence!.showPresence &&
+                          presence!.formatStatus().isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (presence!.isOnlineAt()) ...[
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF22C55E),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            Flexible(
+                              child: Text(
+                                presence!.formatStatus(),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: presence!.isOnlineAt()
+                                      ? const Color(0xFF22C55E)
+                                      : scheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                       if (profile.campusTag.trim().isNotEmpty) ...[

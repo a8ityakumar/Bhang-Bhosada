@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../core/widgets/frosted_glass.dart';
 import '../view_models/auth_view_model.dart';
+import 'forgot_password_dialog.dart';
 
 /// Modal bottom sheet allowing anyone to sign in or create an account.
 class AuthSheet extends StatefulWidget {
@@ -190,6 +191,20 @@ class _AuthSheetState extends State<AuthSheet> {
                       ),
                     ),
                   ),
+                  if (!_viewModel.isSignUpMode)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _viewModel.isSubmitting
+                            ? null
+                            : () => showForgotPasswordDialog(
+                                  context,
+                                  viewModel: _viewModel,
+                                  initialEmail: _emailController.text,
+                                ),
+                        child: const Text('Forgot password?'),
+                      ),
+                    ),
                   if (_viewModel.errorMessage != null) ...[
                     const SizedBox(height: 12),
                     Semantics(

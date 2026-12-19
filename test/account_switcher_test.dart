@@ -111,6 +111,23 @@ class _FakeProfileRepository extends Fake implements ProfileRepository {
   Future<AppProfile?> getProfile(String userId) async => profiles[userId];
 }
 
+class _MemorySecureAccountStore implements SecureAccountStore {
+  final Map<String, String> data = <String, String>{};
+
+  @override
+  Future<String?> read(String key) async => data[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    data[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    data.remove(key);
+  }
+}
+
 class _FakeAuthRepository extends Fake implements AuthRepository {}
 
 void main() {
@@ -177,9 +194,11 @@ void main() {
       );
 
       supabase.setActiveSession(u1, 'rt-u1-a');
+      final secureStore = _MemorySecureAccountStore();
       final repo = AccountRepository(
         supabaseService: supabase,
         profileRepository: profiles,
+        secureStore: secureStore,
       );
       await repo.initialize();
 
@@ -189,6 +208,9 @@ void main() {
 
       expect(repo.accounts.length, 2);
       expect(repo.accounts.first.id, 'u2');
+      expect(secureStore.data.containsKey('opencampus_saved_accounts_v1'), isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('opencampus_saved_accounts_v1'), isFalse);
 
       supabase.registerSwitchableToken(
         'rt-u1-a',
@@ -210,10 +232,10 @@ void main() {
       expect(repo.accounts.length, 1);
       expect(repo.activeUserId, 'u2');
 
-      // Removing last remaining account signs out locally.
+      // Removing last remaining account revokes session server-side too.
       await repo.removeAccount('u2');
       expect(repo.accounts, isEmpty);
-      expect(supabase.lastSignOutScope, SignOutScope.local);
+      expect(supabase.lastSignOutScope, SignOutScope.global);
 
       repo.dispose();
       await supabase.close();

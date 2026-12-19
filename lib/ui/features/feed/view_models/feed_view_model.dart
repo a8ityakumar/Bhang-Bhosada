@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/utils/app_error_mapper.dart';
 import '../../../../data/repositories/account_repository.dart';
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
@@ -33,17 +34,28 @@ class FeedViewModel extends ChangeNotifier {
   StreamSubscription<AuthState>? _authSub;
   RealtimeChannel? _feedChannel;
   RealtimeChannel? _followChannel;
+  RealtimeChannel? _notificationChannel;
+  String? _subscribedNotificationUserId;
+  final StreamController<ActivityNotification> _liveNotificationController =
+      StreamController<ActivityNotification>.broadcast();
 
   AppProfile? _currentProfile;
   List<Post> _allPosts = const <Post>[];
   List<ActivityNotification> _notifications = const <ActivityNotification>[];
+  int _unreadNotificationCount = 0;
   Set<String> _followingIds = const <String>{};
-  DateTime? _lastSeenNotificationAt;
   MediaKind? _selectedFilter;
   String? _selectedCampusTag;
   bool _followingOnly = false;
   String _searchQuery = '';
   bool _isLoading = false;
+  bool _isLoadingMore = false;
+  bool _hasMorePosts = true;
+  Timer? _searchDebounce;
+  bool _isSearchingServer = false;
+  String _lastServerSearchQuery = '';
+  List<Post> _serverSearchPosts = const <Post>[];
+  List<AppProfile> _serverSearchProfiles = const <AppProfile>[];
   String? _errorMessage;
 
   /// Profile of the currently active signed-in user (used for header DP, etc.),
@@ -74,20 +86,21 @@ class FeedViewModel extends ChangeNotifier {
   /// Recent activity notifications (likes, comments, new followers).
   List<ActivityNotification> get notifications => _notifications;
 
-  /// Whether there are unseen notifications since the user last opened the sheet.
-  bool get hasUnreadNotifications {
-    if (_notifications.isEmpty) return false;
-    final seenAt = _lastSeenNotificationAt;
-    if (seenAt == null) return true;
-    return _notifications.first.createdAt.isAfter(seenAt);
-  }
+  /// Exact unread notification count (`is_read = false`) from Supabase.
+  int get unreadNotificationCount => _unreadNotificationCount;
 
-  /// Marks loaded notifications as seen.
+  /// Stream emitting newly arrived realtime notifications while signed in.
+  Stream<ActivityNotification> get liveNotifications =>
+      _liveNotificationController.stream;
+
+  /// Whether there are unread notifications.
+  bool get hasUnreadNotifications =>
+      _unreadNotificationCount > 0 ||
+      _notifications.any((item) => !item.isRead);
+
+  /// Marks loaded notifications as seen locally.
   void markNotificationsSeen() {
-    _lastSeenNotificationAt = _notifications.isNotEmpty
-        ? _notifications.first.createdAt
-        : DateTime.now().toUtc();
-    notifyListeners();
+    unawaited(markAllNotificationsRead());
   }
 
   /// Member IDs the current user follows.
@@ -102,7 +115,13 @@ class FeedViewModel extends ChangeNotifier {
   /// Posts filtered by [selectedFilter], [followingOnly], [selectedCampusTag], and [searchQuery].
   List<Post> get posts {
     final query = _searchQuery.trim().toLowerCase();
-    return _allPosts.where((post) {
+    final source = (query.isNotEmpty &&
+            _lastServerSearchQuery == query &&
+            _serverSearchPosts.isNotEmpty)
+        ? _mergePosts(_allPosts, _serverSearchPosts)
+        : _allPosts;
+
+    return source.where((post) {
       if (_followingOnly && !_followingIds.contains(post.authorId)) {
         return false;
       }
@@ -126,6 +145,14 @@ class FeedViewModel extends ChangeNotifier {
       }
       return true;
     }).toList(growable: false);
+  }
+
+  static List<Post> _mergePosts(List<Post> primary, List<Post> extra) {
+    final byId = <String, Post>{
+      for (final p in primary) p.id: p,
+      for (final p in extra) p.id: p,
+    };
+    return _sortPosts(byId.values.toList(growable: false));
   }
 
   /// Distinct non-empty campus/community tags present across loaded posts.
@@ -158,6 +185,18 @@ class FeedViewModel extends ChangeNotifier {
 
   /// Whether the feed is currently fetching data.
   bool get isLoading => _isLoading;
+
+  /// Whether another page of older posts is currently loading.
+  bool get isLoadingMore => _isLoadingMore;
+
+  /// Whether more posts may be available to paginate on scroll.
+  bool get hasMorePosts => _hasMorePosts;
+
+  /// Whether a server-side search query is currently in flight.
+  bool get isSearchingServer => _isSearchingServer;
+
+  /// Profiles returned by server-side search for the active query.
+  List<AppProfile> get serverSearchProfiles => _serverSearchProfiles;
 
   /// Latest feed error message, if any.
   String? get errorMessage => _errorMessage;
@@ -203,11 +242,61 @@ class FeedViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Updates the live search query string.
+  /// Updates the live search query string and runs a debounced server search.
   void setSearchQuery(String query) {
     if (_searchQuery == query) return;
     _searchQuery = query;
+    _searchDebounce?.cancel();
+
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      _lastServerSearchQuery = '';
+      _serverSearchPosts = const <Post>[];
+      _serverSearchProfiles = const <AppProfile>[];
+      _isSearchingServer = false;
+      notifyListeners();
+      return;
+    }
+
     notifyListeners();
+    _searchDebounce = Timer(
+      const Duration(milliseconds: 280),
+      () => _runServerSearch(trimmed),
+    );
+  }
+
+  Future<void> _runServerSearch(String query) async {
+    final normalized = query.trim().toLowerCase();
+    if (normalized.isEmpty) return;
+
+    _isSearchingServer = true;
+    notifyListeners();
+
+    try {
+      final postsFuture = _feedRepository.searchPosts(
+        query: query,
+        offset: 0,
+        limit: FeedRepository.defaultPageSize,
+      );
+      final profilesFuture = _profileRepository != null
+          ? _profileRepository.searchProfiles(query: query)
+          : Future<List<AppProfile>>.value(const <AppProfile>[]);
+      final results = await Future.wait<dynamic>(<Future<dynamic>>[
+        postsFuture,
+        profilesFuture,
+      ]);
+      if (_searchQuery.trim().toLowerCase() != normalized) return;
+      _lastServerSearchQuery = normalized;
+      _serverSearchPosts = results[0] as List<Post>;
+      _serverSearchProfiles = results[1] as List<AppProfile>;
+    } catch (_) {
+      // Keep local matches when offline or server search is unavailable.
+    } finally {
+      if (_searchQuery.trim().toLowerCase() == normalized) {
+        _isSearchingServer = false;
+        notifyListeners();
+      }
+    }
   }
 
   /// Clears active Explore filters.
@@ -215,7 +304,12 @@ class FeedViewModel extends ChangeNotifier {
     _selectedFilter = null;
     _selectedCampusTag = null;
     _followingOnly = false;
+    _searchDebounce?.cancel();
     _searchQuery = '';
+    _lastServerSearchQuery = '';
+    _serverSearchPosts = const <Post>[];
+    _serverSearchProfiles = const <AppProfile>[];
+    _isSearchingServer = false;
     notifyListeners();
   }
 
@@ -238,7 +332,7 @@ class FeedViewModel extends ChangeNotifier {
     }
   }
 
-  /// Fetches posts and follow graph from Supabase.
+  /// Fetches first page of posts, follow graph, and notifications from Supabase.
   Future<void> refresh({bool silent = false}) async {
     if (!silent) {
       _isLoading = true;
@@ -247,38 +341,179 @@ class FeedViewModel extends ChangeNotifier {
     }
 
     try {
-      final postsFuture = _feedRepository.getPosts();
+      final postsFuture = _feedRepository.getPosts(
+        offset: 0,
+        limit: FeedRepository.defaultPageSize,
+      );
       final userId = currentUserId;
       final profileRepo = _profileRepository;
+      await _syncNotificationSubscription(userId);
       if (userId != null && profileRepo != null) {
         final results = await Future.wait<dynamic>(<Future<dynamic>>[
           postsFuture,
           profileRepo.getFollowingIds(userId),
           _feedRepository.getNotifications(),
           profileRepo.getProfile(userId),
+          _feedRepository.getUnreadNotificationCount(),
         ]);
-        _allPosts = _sortPosts(results[0] as List<Post>);
+        final firstPage = results[0] as List<Post>;
+        _allPosts = _sortPosts(firstPage);
+        _hasMorePosts = firstPage.length >= FeedRepository.defaultPageSize;
         _followingIds = results[1] as Set<String>;
         _notifications = results[2] as List<ActivityNotification>;
         _currentProfile = results[3] as AppProfile?;
+        _unreadNotificationCount = results[4] as int;
         if (_currentProfile != null) {
           _accountRepository?.updateProfileSnapshot(_currentProfile!);
         }
       } else {
-        _allPosts = _sortPosts(await postsFuture);
+        final firstPage = await postsFuture;
+        _allPosts = _sortPosts(firstPage);
+        _hasMorePosts = firstPage.length >= FeedRepository.defaultPageSize;
         _followingIds = const <String>{};
         _notifications = const <ActivityNotification>[];
+        _unreadNotificationCount = 0;
         _currentProfile = null;
       }
       _errorMessage = null;
-    } on PostgrestException catch (error) {
-      _errorMessage = error.message;
-    } catch (_) {
-      _errorMessage = 'Could not load feed. Pull down to retry.';
+    } catch (error) {
+      _errorMessage = AppErrorMapper.friendly(
+        error,
+        fallback: 'Could not load feed. Pull down to retry.',
+      );
     } finally {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  /// Loads the next 20 posts when scrolling near the end of the feed.
+  Future<void> loadMorePosts() async {
+    if (_isLoading || _isLoadingMore || !_hasMorePosts) return;
+    _isLoadingMore = true;
+    notifyListeners();
+
+    try {
+      final nextPage = await _feedRepository.getPosts(
+        offset: _allPosts.length,
+        limit: FeedRepository.defaultPageSize,
+      );
+      if (nextPage.length < FeedRepository.defaultPageSize) {
+        _hasMorePosts = false;
+      }
+      if (nextPage.isNotEmpty) {
+        _allPosts = _mergePosts(_allPosts, nextPage);
+      }
+    } catch (_) {
+      // Preserve loaded posts cleanly when offline or transient failure.
+    } finally {
+      _isLoadingMore = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _syncNotificationSubscription(String? userId) async {
+    if (userId == null) {
+      final existing = _notificationChannel;
+      _notificationChannel = null;
+      _subscribedNotificationUserId = null;
+      if (existing != null) {
+        await _feedRepository.removeRealtimeChannel(existing);
+      }
+      return;
+    }
+
+    if (_subscribedNotificationUserId == userId &&
+        _notificationChannel != null) {
+      return;
+    }
+
+    final previous = _notificationChannel;
+    _notificationChannel = null;
+    _subscribedNotificationUserId = userId;
+    if (previous != null) {
+      await _feedRepository.removeRealtimeChannel(previous);
+    }
+    _notificationChannel = _feedRepository.watchUserNotifications(
+      userId,
+      _handleRealtimeNotification,
+    );
+  }
+
+  Future<void> _handleRealtimeNotification(Map<String, dynamic> record) async {
+    final id = record['id']?.toString();
+    final actorId = record['actor_id'] as String?;
+    final recipientId = record['user_id'] as String?;
+    if (id == null || actorId == null) return;
+    if (recipientId != null && recipientId != currentUserId) return;
+    if (actorId == currentUserId) return;
+    if (_notifications.any((item) => item.id == id)) return;
+
+    AppProfile actor = AppProfile(id: actorId, displayName: 'Member');
+    try {
+      final fetched = await _profileRepository?.getProfile(actorId);
+      if (fetched != null) actor = fetched;
+    } catch (_) {}
+
+    final typeRaw = (record['type'] as String?)?.toLowerCase();
+    final kind = switch (typeRaw) {
+      'comment' => ActivityKind.comment,
+      'follow' => ActivityKind.follow,
+      _ => ActivityKind.like,
+    };
+    final createdRaw = record['created_at'] as String?;
+    final createdAt = createdRaw != null
+        ? (DateTime.tryParse(createdRaw)?.toLocal() ?? DateTime.now())
+        : DateTime.now();
+    final isRead = record['is_read'] == true;
+
+    final item = ActivityNotification(
+      id: id,
+      kind: kind,
+      actor: actor,
+      createdAt: createdAt,
+      postId: record['post_id'] as String?,
+      commentId: record['comment_id'] as String?,
+      isRead: isRead,
+    );
+
+    _notifications = <ActivityNotification>[item, ..._notifications];
+    if (!isRead) {
+      _unreadNotificationCount += 1;
+    }
+    _liveNotificationController.add(item);
+    notifyListeners();
+  }
+
+  /// Marks [item] read locally and persists `is_read = true` to Supabase.
+  Future<void> markNotificationRead(ActivityNotification item) async {
+    if (item.isRead) return;
+    _notifications = _notifications
+        .map((n) => n.id == item.id ? n.copyWith(isRead: true) : n)
+        .toList(growable: false);
+    if (_unreadNotificationCount > 0) {
+      _unreadNotificationCount -= 1;
+    }
+    notifyListeners();
+    try {
+      await _feedRepository.markNotificationRead(item.id);
+    } catch (_) {}
+  }
+
+  /// Marks all notifications read locally and persists to Supabase.
+  Future<void> markAllNotificationsRead() async {
+    if (_unreadNotificationCount == 0 &&
+        _notifications.every((item) => item.isRead)) {
+      return;
+    }
+    _notifications = _notifications
+        .map((n) => n.isRead ? n : n.copyWith(isRead: true))
+        .toList(growable: false);
+    _unreadNotificationCount = 0;
+    notifyListeners();
+    try {
+      await _feedRepository.markAllNotificationsRead();
+    } catch (_) {}
   }
 
   /// Optimistically follows or unfollows [targetUserId] and syncs to Supabase.
@@ -425,9 +660,15 @@ class FeedViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _authSub?.cancel();
     _feedChannel?.unsubscribe();
     _followChannel?.unsubscribe();
+    final notifChannel = _notificationChannel;
+    if (notifChannel != null) {
+      unawaited(_feedRepository.removeRealtimeChannel(notifChannel));
+    }
+    _liveNotificationController.close();
     super.dispose();
   }
 }

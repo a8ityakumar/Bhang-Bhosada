@@ -9,6 +9,7 @@ import '../../../../domain/models/activity_notification.dart';
 import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
+import '../../../../core/utils/app_error_mapper.dart';
 import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/frosted_glass.dart';
 import '../../../core/widgets/underline_tab_bar.dart';
@@ -92,10 +93,14 @@ class _FeedPageState extends State<FeedPage> {
     if (!await widget.onEnsureSignedIn() || !mounted) return;
     try {
       await widget.viewModel.toggleLike(post);
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not update like.')),
+          SnackBar(
+            content: Text(
+              AppErrorMapper.friendly(error, fallback: 'Could not update like.'),
+            ),
+          ),
         );
       }
     }
@@ -105,10 +110,17 @@ class _FeedPageState extends State<FeedPage> {
     if (!await widget.onEnsureSignedIn() || !mounted) return;
     try {
       await widget.viewModel.toggleBookmark(post);
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not update saved state.')),
+          SnackBar(
+            content: Text(
+              AppErrorMapper.friendly(
+                error,
+                fallback: 'Could not update saved state.',
+              ),
+            ),
+          ),
         );
       }
     }
@@ -119,10 +131,17 @@ class _FeedPageState extends State<FeedPage> {
     if (confirmed && mounted) {
       try {
         await widget.viewModel.deletePost(post);
-      } catch (_) {
+      } catch (error) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Could not delete post.')),
+            SnackBar(
+              content: Text(
+                AppErrorMapper.friendly(
+                  error,
+                  fallback: 'Could not delete post.',
+                ),
+              ),
+            ),
           );
         }
       }
@@ -132,10 +151,17 @@ class _FeedPageState extends State<FeedPage> {
   Future<void> _handleTogglePin(Post post) async {
     try {
       await widget.viewModel.togglePin(post);
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not update pin state.')),
+          SnackBar(
+            content: Text(
+              AppErrorMapper.friendly(
+                error,
+                fallback: 'Could not update pin state.',
+              ),
+            ),
+          ),
         );
       }
     }
@@ -158,7 +184,6 @@ class _FeedPageState extends State<FeedPage> {
 
   Future<void> _openActivitySheet() async {
     if (!await widget.onEnsureSignedIn() || !mounted) return;
-    widget.viewModel.markNotificationsSeen();
     await widget.viewModel.refresh(silent: true);
     if (!mounted) return;
 
@@ -187,7 +212,7 @@ class _FeedPageState extends State<FeedPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                          padding: const EdgeInsets.fromLTRB(20, 4, 12, 12),
                           child: Row(
                             children: [
                               Expanded(
@@ -202,6 +227,13 @@ class _FeedPageState extends State<FeedPage> {
                                   ),
                                 ),
                               ),
+                              if (sheetSegment == 0 &&
+                                  widget.viewModel.hasUnreadNotifications)
+                                TextButton(
+                                  onPressed:
+                                      widget.viewModel.markAllNotificationsRead,
+                                  child: const Text('Mark all read'),
+                                ),
                             ],
                           ),
                         ),
@@ -282,25 +314,29 @@ class _FeedPageState extends State<FeedPage> {
         final item = items[index];
         return _NotificationRow(
           item: item,
-          onTap: () {
+          onTap: () async {
+            await widget.viewModel.markNotificationRead(item);
+            if (!sheetContext.mounted) return;
             Navigator.of(sheetContext).pop();
-            if (item.kind == ActivityKind.follow) {
+            if (item.kind == ActivityKind.follow || item.postId == null) {
               _openAuthorProfile(item.actor);
               return;
             }
-            final targetPost = widget.viewModel.allPosts.cast<Post?>().firstWhere(
+            var targetPost = widget.viewModel.allPosts.cast<Post?>().firstWhere(
                   (p) => p?.id == item.postId,
                   orElse: () => null,
                 );
+            targetPost ??= await widget.feedRepository.getPostById(item.postId!);
+            if (!mounted) return;
             if (targetPost != null) {
-              PostDetailSheet.show(
+              await PostDetailSheet.show(
                 context,
                 post: targetPost,
                 feedRepository: widget.feedRepository,
                 authRepository: widget.authRepository,
                 canModerate: widget.viewModel.currentUserIsStaff,
                 onCommentCountDelta: (delta) =>
-                    widget.viewModel.incrementCommentCount(targetPost.id, delta),
+                    widget.viewModel.incrementCommentCount(targetPost!.id, delta),
               );
             } else {
               _openAuthorProfile(item.actor);
@@ -378,6 +414,7 @@ class _FeedPageState extends State<FeedPage> {
       listenable: widget.viewModel,
       builder: (context, _) {
         final posts = _filteredPosts();
+        final unreadCount = widget.viewModel.unreadNotificationCount;
         final hasUnread = widget.viewModel.hasUnreadNotifications;
         final currentProfile = widget.viewModel.currentProfile;
         final accountAvatarName = currentProfile?.primaryLabel ?? avatarLabel;
@@ -459,7 +496,51 @@ class _FeedPageState extends State<FeedPage> {
                                                 color: theme
                                                     .colorScheme.onSurface,
                                               ),
-                                              if (hasUnread)
+                                              if (unreadCount > 0)
+                                                Positioned(
+                                                  top: -6,
+                                                  right: -8,
+                                                  child: Container(
+                                                    constraints:
+                                                        const BoxConstraints(
+                                                      minWidth: 17,
+                                                      minHeight: 17,
+                                                    ),
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 4,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(
+                                                        0xFFFF4D4F,
+                                                      ),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                        999,
+                                                      ),
+                                                      border: Border.all(
+                                                        color: isDark
+                                                            ? Colors.black
+                                                            : theme
+                                                                .scaffoldBackgroundColor,
+                                                        width: 1.2,
+                                                      ),
+                                                    ),
+                                                    alignment: Alignment.center,
+                                                    child: Text(
+                                                      unreadCount > 99
+                                                          ? '99+'
+                                                          : '$unreadCount',
+                                                      style: const TextStyle(
+                                                        color: Colors.white,
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.w800,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                )
+                                              else if (hasUnread)
                                                 Positioned(
                                                   top: -2,
                                                   right: -3,
@@ -573,31 +654,46 @@ class _FeedPageState extends State<FeedPage> {
   }
 
   Widget _buildFeedFooter(ThemeData theme) {
+    final isLoadingMore = widget.viewModel.isLoadingMore;
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 112),
       child: Column(
         children: [
-          Icon(
-            Icons.check_circle_outline_rounded,
-            size: 24,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'You’re all caught up',
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: theme.colorScheme.onSurface,
+          if (isLoadingMore) ...[
+            const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                semanticsLabel: 'Loading more posts',
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Pull down to refresh or tap + below to post anything.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
+            const SizedBox(height: 12),
+          ] else ...[
+            Icon(
+              Icons.check_circle_outline_rounded,
+              size: 24,
               color: theme.colorScheme.onSurfaceVariant,
             ),
-          ),
+            const SizedBox(height: 8),
+            Text(
+              widget.viewModel.hasMorePosts
+                  ? 'Scroll for more posts'
+                  : 'You’re all caught up',
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Pull down to refresh or tap + below to post anything.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -701,20 +797,29 @@ class _FeedPageState extends State<FeedPage> {
       );
     }
 
-    return ListView.separated(
-      padding: EdgeInsets.only(top: topPadding),
-      itemCount: posts.length + 2,
-      separatorBuilder: (_, index) =>
-          index == 0 ? const SizedBox.shrink() : const Divider(height: 1),
-      itemBuilder: (context, index) {
-        if (index == 0) {
-          return _buildFilterTabs();
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification.metrics.pixels >=
+            notification.metrics.maxScrollExtent - 300) {
+          widget.viewModel.loadMorePosts();
         }
-        if (index <= posts.length) {
-          return _buildTimelinePost(posts[index - 1]);
-        }
-        return _buildFeedFooter(theme);
+        return false;
       },
+      child: ListView.separated(
+        padding: EdgeInsets.only(top: topPadding),
+        itemCount: posts.length + 2,
+        separatorBuilder: (_, index) =>
+            index == 0 ? const SizedBox.shrink() : const Divider(height: 1),
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return _buildFilterTabs();
+          }
+          if (index <= posts.length) {
+            return _buildTimelinePost(posts[index - 1]);
+          }
+          return _buildFeedFooter(theme);
+        },
+      ),
     );
   }
 }
@@ -761,95 +866,112 @@ class _NotificationRow extends StatelessWidget {
         actionText = 'started following you';
     }
 
-    return InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 64),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  UserAvatar(
-                    name: item.actor.primaryLabel,
-                    avatarUrl: item.actor.avatarUrl,
-                    radius: 21,
-                    decorative: true,
-                  ),
-                  Positioned(
-                    right: -3,
-                    bottom: -2,
-                    child: Container(
-                      width: 19,
-                      height: 19,
-                      decoration: BoxDecoration(
-                        color: badgeColor,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: theme.scaffoldBackgroundColor,
-                          width: 1.5,
+    final isUnread = !item.isRead;
+    return Material(
+      color: isUnread
+          ? theme.colorScheme.primary.withValues(alpha: 0.06)
+          : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    UserAvatar(
+                      name: item.actor.primaryLabel,
+                      avatarUrl: item.actor.avatarUrl,
+                      radius: 21,
+                      decorative: true,
+                    ),
+                    Positioned(
+                      right: -3,
+                      bottom: -2,
+                      child: Container(
+                        width: 19,
+                        height: 19,
+                        decoration: BoxDecoration(
+                          color: badgeColor,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: theme.scaffoldBackgroundColor,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Icon(
+                          badgeIcon,
+                          size: 11,
+                          color: Colors.white,
                         ),
                       ),
-                      child: Icon(
-                        badgeIcon,
-                        size: 11,
-                        color: Colors.white,
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text.rich(
+                        TextSpan(
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurface,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: '${item.actor.handleLabel} ',
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            TextSpan(
+                              text: actionText,
+                              style: TextStyle(
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                            TextSpan(
+                              text: ' · ${_formatAgo(item.createdAt)}',
+                              style: TextStyle(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
+                      if (item.postPreview != null &&
+                          item.postPreview!.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          item.postPreview!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (isUnread) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary,
+                      shape: BoxShape.circle,
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(
-                      TextSpan(
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurface,
-                        ),
-                        children: [
-                          TextSpan(
-                            text: '${item.actor.handleLabel} ',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          TextSpan(
-                            text: actionText,
-                            style: TextStyle(
-                              color: theme.colorScheme.onSurface,
-                            ),
-                          ),
-                          TextSpan(
-                            text: ' · ${_formatAgo(item.createdAt)}',
-                            style: TextStyle(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (item.postPreview != null &&
-                        item.postPreview!.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        item.postPreview!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

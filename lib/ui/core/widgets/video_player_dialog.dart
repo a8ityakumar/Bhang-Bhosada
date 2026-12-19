@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../core/utils/media_url_helper.dart';
+import '../../../core/utils/safe_url_launcher.dart';
 import '../../../data/services/supabase_service.dart';
 import '../../../domain/models/post.dart';
 import 'frosted_glass.dart';
@@ -202,11 +202,8 @@ class _VideoPlayerDialogState extends State<VideoPlayerDialog> {
 
   Future<void> _openExternally() async {
     final url = _activeUrl ?? widget.post.mediaUrl;
-    if (url == null || url.trim().isEmpty) return;
-    final uri = Uri.tryParse(url.trim());
-    if (uri != null && await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
+    if (url == null || url.trim().isEmpty || !mounted) return;
+    await SafeUrlLauncher.openHttpsUrl(context, url);
   }
 
   String _formatDuration(Duration d) {

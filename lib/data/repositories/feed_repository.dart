@@ -50,11 +50,51 @@ class FeedRepository {
   final SupabaseService _service;
   final MediaProcessingService _mediaProcessor;
 
-  /// Fetches recent feed posts, optionally filtered by [mediaKind] or [authorId].
-  Future<List<Post>> getPosts({MediaKind? mediaKind, String? authorId}) async {
+  /// Page size used for incremental feed pagination.
+  static const int defaultPageSize = 20;
+
+  /// Fetches paginated feed posts, optionally filtered by [mediaKind] or [authorId].
+  Future<List<Post>> getPosts({
+    MediaKind? mediaKind,
+    String? authorId,
+    int offset = 0,
+    int limit = defaultPageSize,
+  }) async {
     final rows = await _service.fetchPosts(
       mediaKindFilter: mediaKind?.dbValue,
       authorIdFilter: authorId,
+      offset: offset,
+      limit: limit,
+    );
+    final currentUserId = _service.currentUser?.id;
+    return rows
+        .map(
+          (row) => PostApiModel.fromJson(row).toDomain(
+            currentUserId: currentUserId,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  /// Fetches a single [Post] by [postId], or `null` if not found.
+  Future<Post?> getPostById(String postId) async {
+    final row = await _service.fetchPostById(postId);
+    if (row == null) return null;
+    return PostApiModel.fromJson(row).toDomain(
+      currentUserId: _service.currentUser?.id,
+    );
+  }
+
+  /// Searches posts server-side across all pages by caption, filename, or author.
+  Future<List<Post>> searchPosts({
+    required String query,
+    int offset = 0,
+    int limit = defaultPageSize,
+  }) async {
+    final rows = await _service.searchPostsServer(
+      query: query,
+      offset: offset,
+      limit: limit,
     );
     final currentUserId = _service.currentUser?.id;
     return rows
@@ -371,17 +411,112 @@ class FeedRepository {
     return _service.deleteComment(commentId);
   }
 
-  /// Loads merged real-time notifications (likes, comments, new followers)
-  /// for the currently signed-in member.
+  /// Fetches exact unread notification count for the signed-in user.
+  Future<int> getUnreadNotificationCount() async {
+    final user = _service.currentUser;
+    if (user == null) return 0;
+    try {
+      return await _service.fetchUnreadNotificationCount(user.id);
+    } on PostgrestException {
+      return 0;
+    }
+  }
+
+  /// Marks a single notification [notificationId] as read (`is_read = true`).
+  Future<void> markNotificationRead(String notificationId) {
+    return _service.markNotificationRead(notificationId);
+  }
+
+  /// Marks all unread notifications for the signed-in user as read.
+  Future<void> markAllNotificationsRead() async {
+    final user = _service.currentUser;
+    if (user == null) return;
+    await _service.markAllNotificationsRead(user.id);
+  }
+
+  /// Subscribes to Realtime INSERT events on `public.notifications` for [userId].
+  RealtimeChannel watchUserNotifications(
+    String userId,
+    void Function(Map<String, dynamic> newRecord) onNotification,
+  ) {
+    return _service.subscribeToNotifications(userId, onNotification);
+  }
+
+  /// Unsubscribes and removes a Realtime [channel].
+  Future<void> removeRealtimeChannel(RealtimeChannel channel) async {
+    await _service.removeRealtimeChannel(channel);
+  }
+
+  /// Loads notifications from `public.notifications` (falling back cleanly to
+  /// legacy like/comment/follow queries only if `notifications` table is absent).
   Future<List<ActivityNotification>> getNotifications() async {
     final user = _service.currentUser;
     if (user == null) return const <ActivityNotification>[];
 
+    try {
+      final rows = await _service.fetchNotifications(user.id);
+      if (rows.isEmpty) return const <ActivityNotification>[];
+
+      final actorIds = rows
+          .map((row) => row['actor_id'])
+          .whereType<String>()
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList(growable: false);
+      final profilesById = <String, AppProfile>{};
+      if (actorIds.isNotEmpty) {
+        final profileRows = await _service.fetchProfilesByIds(actorIds);
+        for (final pRow in profileRows) {
+          final parsed = ProfileApiModel.fromJson(pRow).toDomain();
+          profilesById[parsed.id] = parsed;
+        }
+      }
+
+      final items = <ActivityNotification>[];
+      for (final row in rows) {
+        final id = row['id']?.toString();
+        final actorId = row['actor_id'] as String?;
+        final createdRaw = row['created_at'] as String?;
+        final typeRaw = (row['type'] as String?)?.toLowerCase();
+        if (id == null || actorId == null || createdRaw == null) continue;
+
+        final kind = switch (typeRaw) {
+          'comment' => ActivityKind.comment,
+          'follow' => ActivityKind.follow,
+          _ => ActivityKind.like,
+        };
+        items.add(
+          ActivityNotification(
+            id: id,
+            kind: kind,
+            actor: profilesById[actorId] ??
+                AppProfile(id: actorId, displayName: 'Member'),
+            createdAt: DateTime.parse(createdRaw).toLocal(),
+            postId: row['post_id'] as String?,
+            commentId: row['comment_id'] as String?,
+            isRead: row['is_read'] == true,
+          ),
+        );
+      }
+      return items;
+    } on PostgrestException catch (error) {
+      final code = error.code ?? '';
+      if (code != '42P01' && code != 'PGRST205') {
+        rethrow;
+      }
+    }
+
+    return _getLegacyMergedNotifications(user.id);
+  }
+
+  Future<List<ActivityNotification>> _getLegacyMergedNotifications(
+    String userId,
+  ) async {
     final results = await Future.wait<List<Map<String, dynamic>>>(
       <Future<List<Map<String, dynamic>>>>[
-        _service.fetchPostLikeNotifications(user.id),
-        _service.fetchCommentNotifications(user.id),
-        _service.fetchFollowNotifications(user.id),
+        _service.fetchPostLikeNotifications(userId),
+        _service.fetchCommentNotifications(userId),
+        _service.fetchFollowNotifications(userId),
       ],
     );
 

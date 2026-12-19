@@ -6,6 +6,7 @@ import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/post.dart';
+import '../../../../domain/models/user_presence.dart';
 import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/frosted_glass.dart';
 import '../../feed/view_models/feed_view_model.dart';
@@ -53,6 +54,7 @@ class AuthorProfilePage extends StatefulWidget {
 
 class _AuthorProfilePageState extends State<AuthorProfilePage> {
   AppProfile? _freshProfile;
+  UserPresence? _presence;
   int _followerCount = 0;
   int _followingCount = 0;
   bool _followBusy = false;
@@ -71,12 +73,17 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
         repo.getProfile(widget.author.id),
         repo.getFollowCounts(widget.author.id),
       ]);
+      UserPresence? presence;
+      try {
+        presence = await repo.getUserPresence(widget.author.id);
+      } catch (_) {}
       if (!mounted) return;
       final counts = results[1] as ({int followers, int following});
       setState(() {
         _freshProfile = results[0] as AppProfile?;
         _followerCount = counts.followers;
         _followingCount = counts.following;
+        _presence = presence;
       });
     } catch (_) {
       // Fall back smoothly to initial author snapshot if offline.
@@ -352,6 +359,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                               isOwnProfile: isOwnProfile,
                               isFollowing: isFollowing,
                               followBusy: _followBusy,
+                              presence: _presence,
                               onBannerTap: isOwnProfile &&
                                       widget.profileRepository != null
                                   ? () => _handleOwnBannerTap(profile)

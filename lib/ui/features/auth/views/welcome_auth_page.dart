@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../core/widgets/frosted_glass.dart';
 import '../view_models/auth_view_model.dart';
+import 'forgot_password_dialog.dart';
 
 /// Premium first-launch welcome and authentication screen for new visitors.
 class WelcomeAuthPage extends StatefulWidget {
@@ -309,6 +310,20 @@ class _WelcomeAuthPageState extends State<WelcomeAuthPage> {
                   ),
                 ),
               ),
+              if (!isSignUp)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: _viewModel.isSubmitting
+                        ? null
+                        : () => showForgotPasswordDialog(
+                              context,
+                              viewModel: _viewModel,
+                              initialEmail: _emailController.text,
+                            ),
+                    child: const Text('Forgot password?'),
+                  ),
+                ),
               if (_viewModel.errorMessage != null) ...[
                 const SizedBox(height: 14),
                 Semantics(

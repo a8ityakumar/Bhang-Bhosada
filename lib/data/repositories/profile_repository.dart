@@ -4,6 +4,7 @@ import 'package:mime/mime.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../domain/models/app_profile.dart';
+import '../../domain/models/user_presence.dart';
 import '../models/profile_api_model.dart';
 import '../services/media_processing_service.dart';
 import '../services/supabase_service.dart';
@@ -216,5 +217,39 @@ class ProfileRepository {
   /// Subscribes to live changes on `public.follows`.
   RealtimeChannel watchFollowChanges(void Function() onChanged) {
     return _service.subscribeToFollowChanges(onChanged);
+  }
+
+  /// Searches member profiles server-side by username, display name, or campus tag.
+  Future<List<AppProfile>> searchProfiles({
+    required String query,
+    int limit = 25,
+  }) async {
+    final rows = await _service.searchProfilesServer(query: query, limit: limit);
+    return rows
+        .map((row) => ProfileApiModel.fromJson(row).toDomain())
+        .toList(growable: false);
+  }
+
+  /// Updates the caller's foreground online timestamp via `touch_presence`.
+  Future<void> touchPresence() => _service.touchPresence();
+
+  /// Updates whether other members can see the caller's online/last-seen status.
+  Future<void> setPresenceVisibility(bool show) =>
+      _service.setPresenceVisibility(show);
+
+  /// Fetches presence for [userId]; returns `null` when unavailable or hidden.
+  Future<UserPresence?> getUserPresence(
+    String userId, {
+    bool allowHiddenForOwner = false,
+  }) async {
+    try {
+      final row = await _service.fetchUserPresence(userId);
+      return UserPresence.fromJson(
+        row,
+        allowHiddenForOwner: allowHiddenForOwner,
+      );
+    } catch (_) {
+      return null;
+    }
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/utils/app_error_mapper.dart';
 import '../../../../data/repositories/account_repository.dart';
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
@@ -100,6 +101,60 @@ class _ProfilePageState extends State<ProfilePage> {
         !widget.authRepository.isSignedIn &&
         Navigator.of(context).canPop()) {
       Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete account?'),
+        content: const Text(
+          'This permanently deletes your OpenCampus account, profile, and posts. This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete Account'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final userId = widget.authRepository.currentUser?.id;
+    try {
+      await _viewModel.deleteAccount();
+      if (userId != null && widget.accountRepository != null) {
+        await widget.accountRepository!.removeAccount(userId);
+      }
+      await widget.feedViewModel.refresh(silent: true);
+      if (mounted &&
+          !widget.authRepository.isSignedIn &&
+          Navigator.of(context).canPop()) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppErrorMapper.friendly(
+                error,
+                fallback: 'Could not delete account right now.',
+              ),
+            ),
+          ),
+        );
+      }
     }
   }
 
@@ -362,6 +417,22 @@ class _ProfilePageState extends State<ProfilePage> {
                     _shareProfile(profile);
                   },
                 ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.visibility_outlined),
+                  title: const Text('Show online & last seen'),
+                  value: _viewModel.showOnlineStatus,
+                  onChanged: (value) async {
+                    Navigator.of(sheetContext).pop();
+                    final ok = await _viewModel.togglePresenceVisibility(value);
+                    if (!ok && mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Could not update presence setting.'),
+                        ),
+                      );
+                    }
+                  },
+                ),
                 const Divider(height: 12),
                 ListTile(
                   leading: Icon(
@@ -378,6 +449,23 @@ class _ProfilePageState extends State<ProfilePage> {
                   onTap: () {
                     Navigator.of(sheetContext).pop();
                     _handleSignOut();
+                  },
+                ),
+                ListTile(
+                  leading: Icon(
+                    Icons.delete_forever_outlined,
+                    color: theme.colorScheme.error,
+                  ),
+                  title: Text(
+                    'Delete Account',
+                    style: TextStyle(
+                      color: theme.colorScheme.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _confirmDeleteAccount();
                   },
                 ),
               ],
@@ -521,6 +609,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                     followingCount: _viewModel.followingCount,
                                     isOwnProfile: true,
                                     bannerBusy: _viewModel.isSaving,
+                                    presence: _viewModel.presence,
                                     onBannerTap: () =>
                                         _handleBannerTap(profile),
                                     onAvatarTap: _openEditProfile,

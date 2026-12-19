@@ -96,6 +96,36 @@ class SupabaseService {
     );
   }
 
+  /// Sends a password reset email link to [email].
+  Future<void> resetPasswordForEmail(String email) {
+    return _client.auth.resetPasswordForEmail(
+      email.trim(),
+      redirectTo: kIsWeb ? null : SupabaseConfig.redirectUri,
+    );
+  }
+
+  /// Deletes the authenticated user's account via backend RPC / Edge Function
+  /// and clears local session state.
+  Future<void> deleteOwnAccount() async {
+    try {
+      await _client.rpc('delete_own_account');
+    } on PostgrestException catch (error) {
+      final code = error.code ?? '';
+      if (code == 'PGRST202' || code == '42883') {
+        final res = await _client.functions.invoke('delete-account');
+        if (res.status >= 400) {
+          throw AuthException(
+            _extractFunctionError(res.data) ??
+                'Could not delete account right now.',
+          );
+        }
+      } else {
+        rethrow;
+      }
+    }
+    await signOut(scope: SignOutScope.local);
+  }
+
   /// Registers a new account with [email], [password], and optional [displayName],
   /// [campusTag], and unique [username].
   Future<AuthResponse> signUpWithEmail({
@@ -157,9 +187,9 @@ class SupabaseService {
     return _client.auth.setSession(refreshToken);
   }
 
-  /// Signs out the current user on this device only so other saved device
-  /// sessions keep valid refresh tokens.
-  Future<void> signOut({SignOutScope scope = SignOutScope.local}) {
+  /// Signs out the current user. Defaults to [SignOutScope.global] so the
+  /// active refresh token is revoked server-side as well as locally.
+  Future<void> signOut({SignOutScope scope = SignOutScope.global}) {
     _b2PlayUrlCache.clear();
     return _client.auth.signOut(scope: scope);
   }
@@ -305,12 +335,14 @@ class SupabaseService {
     );
   }
 
-  /// Queries recent posts with embedded author profiles, likes, bookmarks, and comment counts.
+  /// Queries paginated posts with embedded author profiles, likes, bookmarks, and comment counts.
   Future<List<Map<String, dynamic>>> fetchPosts({
     String? mediaKindFilter,
     String? authorIdFilter,
-    int limit = 60,
+    int offset = 0,
+    int limit = 20,
   }) {
+    final end = offset + limit - 1;
     return _withSchemaFallback((ext) {
       var query = _client
           .from('posts')
@@ -327,10 +359,90 @@ class SupabaseService {
         return query
             .order('is_pinned', ascending: false)
             .order('created_at', ascending: false)
-            .limit(limit);
+            .range(offset, end);
       }
-      return query.order('created_at', ascending: false).limit(limit);
+      return query.order('created_at', ascending: false).range(offset, end);
     });
+  }
+
+  /// Fetches a single post by [postId], or `null` when unavailable.
+  Future<Map<String, dynamic>?> fetchPostById(String postId) {
+    return _withSchemaFallback(
+      (ext) => _client
+          .from('posts')
+          .select(_buildPostSelect(includeExtended: ext))
+          .eq('id', postId)
+          .maybeSingle(),
+    );
+  }
+
+  /// Searches directory profiles server-side by username, display name, or campus tag.
+  Future<List<Map<String, dynamic>>> searchProfilesServer({
+    required String query,
+    int limit = 25,
+  }) {
+    final safe = _sanitizeFilterTerm(query);
+    if (safe.isEmpty) {
+      return fetchAllProfiles(limit: limit);
+    }
+    return _withSchemaFallback(
+      (ext) => _client
+          .from('profiles')
+          .select(ext ? _profileColumns : _legacyProfileColumns)
+          .or(
+            'username.ilike.%$safe%,display_name.ilike.%$safe%,campus_tag.ilike.%$safe%',
+          )
+          .order('updated_at', ascending: false)
+          .limit(limit),
+    );
+  }
+
+  /// Searches posts server-side across caption, filename, and matching author profiles.
+  Future<List<Map<String, dynamic>>> searchPostsServer({
+    required String query,
+    int offset = 0,
+    int limit = 20,
+  }) async {
+    final safe = _sanitizeFilterTerm(query);
+    if (safe.isEmpty) {
+      return fetchPosts(offset: offset, limit: limit);
+    }
+    final matchingProfiles = await searchProfilesServer(query: safe, limit: 25);
+    final authorIds = matchingProfiles
+        .map((row) => row['id'])
+        .whereType<String>()
+        .where((id) => id.isNotEmpty)
+        .toList(growable: false);
+
+    final orParts = <String>[
+      'caption.ilike.%$safe%',
+      'file_name.ilike.%$safe%',
+      if (authorIds.isNotEmpty) 'author_id.in.(${authorIds.join(',')})',
+    ];
+    final filterExpr = orParts.join(',');
+    final end = offset + limit - 1;
+
+    return _withSchemaFallback((ext) {
+      final base = _client
+          .from('posts')
+          .select(_buildPostSelect(includeExtended: ext))
+          .or(filterExpr);
+      if (ext) {
+        return base
+            .order('is_pinned', ascending: false)
+            .order('created_at', ascending: false)
+            .range(offset, end);
+      }
+      return base.order('created_at', ascending: false).range(offset, end);
+    });
+  }
+
+  static String _sanitizeFilterTerm(String raw) {
+    return raw
+        .trim()
+        .replaceAll(RegExp(r'[,()\\"\x27]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
   }
 
   /// Queries posts bookmarked by [userId].
@@ -881,5 +993,95 @@ class SupabaseService {
           callback: (_) => onChanged(),
         )
         .subscribe();
+  }
+
+  /// Fetches rows from `public.notifications` for [userId] ordered newest-first.
+  Future<List<Map<String, dynamic>>> fetchNotifications(
+    String userId, {
+    int limit = 40,
+  }) async {
+    final rows = await _client
+        .from('notifications')
+        .select('id, user_id, actor_id, type, post_id, comment_id, is_read, created_at')
+        .eq('user_id', userId)
+        .order('created_at', ascending: false)
+        .limit(limit);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  /// Fetches exact unread notification count (`is_read = false`) for [userId].
+  Future<int> fetchUnreadNotificationCount(String userId) async {
+    final response = await _client
+        .from('notifications')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('is_read', false)
+        .count(CountOption.exact);
+    return response.count;
+  }
+
+  /// Marks a single notification row as read (`is_read = true`).
+  Future<void> markNotificationRead(String notificationId) {
+    return _client
+        .from('notifications')
+        .update(<String, dynamic>{'is_read': true})
+        .eq('id', notificationId);
+  }
+
+  /// Marks all unread notifications for [userId] as read (`is_read = true`).
+  Future<void> markAllNotificationsRead(String userId) {
+    return _client
+        .from('notifications')
+        .update(<String, dynamic>{'is_read': true})
+        .eq('user_id', userId)
+        .eq('is_read', false);
+  }
+
+  /// Subscribes to real-time INSERT events on `public.notifications` for [userId].
+  RealtimeChannel subscribeToNotifications(
+    String userId,
+    void Function(Map<String, dynamic> newRecord) onNotification,
+  ) {
+    return _client
+        .channel('notifications-$userId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'notifications',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'user_id',
+            value: userId,
+          ),
+          callback: (payload) => onNotification(payload.newRecord),
+        )
+        .subscribe();
+  }
+
+  /// Unsubscribes and removes [channel] cleanly from the Supabase Realtime client.
+  Future<String> removeRealtimeChannel(RealtimeChannel channel) {
+    return _client.removeChannel(channel);
+  }
+
+  /// Sends a foreground heartbeat updating the caller's presence timestamp.
+  Future<void> touchPresence() {
+    return _client.rpc('touch_presence');
+  }
+
+  /// Updates the caller's presence visibility (`show_presence`) on the server.
+  Future<void> setPresenceVisibility(bool show) {
+    return _client.rpc(
+      'set_presence_visibility',
+      params: <String, dynamic>{'p_show': show},
+    );
+  }
+
+  /// Reads the presence row (`last_seen_at`, `show_presence`) for [userId].
+  Future<Map<String, dynamic>?> fetchUserPresence(String userId) {
+    return _client
+        .from('user_presence')
+        .select('last_seen_at, show_presence')
+        .eq('user_id', userId)
+        .maybeSingle();
   }
 }

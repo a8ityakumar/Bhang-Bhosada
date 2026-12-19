@@ -11,6 +11,7 @@ import '../../../../data/repositories/profile_repository.dart';
 import '../../../../data/services/media_processing_service.dart';
 import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/post.dart';
+import '../../../../domain/models/user_presence.dart';
 
 /// ViewModel managing a member's Instagram-style profile, follow stats, uploads, and saved bookmarks.
 class ProfileViewModel extends ChangeNotifier {
@@ -29,6 +30,7 @@ class ProfileViewModel extends ChangeNotifier {
   final ImagePicker _imagePicker = ImagePicker();
 
   AppProfile? _profile;
+  UserPresence? _presence;
   List<Post> _myPosts = const <Post>[];
   List<Post> _savedPosts = const <Post>[];
   int _followerCount = 0;
@@ -45,6 +47,12 @@ class ProfileViewModel extends ChangeNotifier {
 
   /// Loaded user profile.
   AppProfile? get profile => _profile;
+
+  /// Current owner presence snapshot, if loaded.
+  UserPresence? get presence => _presence;
+
+  /// Whether online / last-seen visibility is enabled for this account.
+  bool get showOnlineStatus => _presence?.showPresence ?? true;
 
   /// Posts authored by the signed-in user.
   List<Post> get myPosts => _myPosts;
@@ -90,6 +98,7 @@ class ProfileViewModel extends ChangeNotifier {
     final user = _authRepository.currentUser;
     if (user == null) {
       _profile = null;
+      _presence = null;
       _myPosts = const <Post>[];
       _savedPosts = const <Post>[];
       _followerCount = 0;
@@ -118,6 +127,12 @@ class ProfileViewModel extends ChangeNotifier {
           );
       _myPosts = results[1] as List<Post>;
       _savedPosts = results[2] as List<Post>;
+      try {
+        _presence = await _profileRepository.getUserPresence(
+          user.id,
+          allowHiddenForOwner: true,
+        );
+      } catch (_) {}
       final counts = results[3] as ({int followers, int following});
       _followerCount = counts.followers;
       _followingCount = counts.following;
@@ -405,9 +420,33 @@ class ProfileViewModel extends ChangeNotifier {
     }
   }
 
+  /// Toggles whether other members can see the caller's online/last-seen status.
+  Future<bool> togglePresenceVisibility(bool show) async {
+    final previous = _presence;
+    _presence = UserPresence(
+      lastSeenAt: previous?.lastSeenAt ?? DateTime.now(),
+      showPresence: show,
+    );
+    notifyListeners();
+    try {
+      await _profileRepository.setPresenceVisibility(show);
+      return true;
+    } catch (_) {
+      _presence = previous;
+      notifyListeners();
+      return false;
+    }
+  }
+
   /// Signs out the current user.
   Future<void> signOut() async {
     await _authRepository.signOut();
+    await load();
+  }
+
+  /// Permanently deletes the signed-in account on the server.
+  Future<void> deleteAccount() async {
+    await _authRepository.deleteAccount();
     await load();
   }
 }

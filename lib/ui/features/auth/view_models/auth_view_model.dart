@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/utils/app_error_mapper.dart';
 import '../../../../core/utils/username_validator.dart';
 import '../../../../data/repositories/auth_repository.dart';
 
@@ -125,16 +126,44 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
+  /// Dispatches a password reset email link to [email].
+  Future<bool> sendPasswordReset(String email) async {
+    final trimmed = email.trim();
+    if (!trimmed.contains('@')) {
+      _errorMessage = 'Enter a valid email address first.';
+      notifyListeners();
+      return false;
+    }
+
+    _isSubmitting = true;
+    _errorMessage = null;
+    _infoMessage = null;
+    notifyListeners();
+
+    try {
+      await _authRepository.resetPasswordForEmail(trimmed);
+      _infoMessage =
+          'Password reset link sent to $trimmed. Check your inbox.';
+      return true;
+    } catch (error) {
+      _errorMessage = error is AuthException
+          ? _friendlyAuthError(error)
+          : AppErrorMapper.friendly(
+              error,
+              fallback: 'Could not send password reset email.',
+            );
+      return false;
+    } finally {
+      _isSubmitting = false;
+      notifyListeners();
+    }
+  }
+
   String _friendlyAuthError(AuthException error) {
     final msg = error.message.toLowerCase();
     final code = (error.code ?? '').toLowerCase();
     if (msg.contains('provider is not enabled') || code == 'validation_failed') {
       return 'Google Sign-In is not enabled in Supabase yet. Enable Google under Authentication > Providers, or sign up with email below.';
-    }
-    if (code == 'over_email_send_rate_limit' ||
-        msg.contains('rate limit') ||
-        error.statusCode == '429') {
-      return 'Too many confirmation emails sent right now. Disable "Confirm email" in Supabase Auth settings for instant sign-ups, or retry shortly.';
     }
     if (code == 'email_not_confirmed' || msg.contains('email not confirmed')) {
       return 'Please confirm your email via the link sent to your inbox, or turn off "Confirm email" in Supabase Auth settings.';
@@ -145,6 +174,6 @@ class AuthViewModel extends ChangeNotifier {
         msg.contains('unique')) {
       return 'That username has already been used and cannot be created again.';
     }
-    return error.message;
+    return AppErrorMapper.friendly(error);
   }
 }

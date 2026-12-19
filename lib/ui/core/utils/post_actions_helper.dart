@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/utils/media_url_helper.dart';
+import '../../../core/utils/safe_url_launcher.dart';
 import '../../../domain/models/media_kind.dart';
 import '../../../domain/models/post.dart';
 import '../widgets/frosted_glass.dart';
@@ -43,14 +43,7 @@ abstract final class PostActionsHelper {
     }
 
     if (rawUrl == null || rawUrl.isEmpty) return;
-    final uri = Uri.tryParse(rawUrl);
-    if (uri != null && await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to open attachment URL.')),
-      );
-    }
+    await SafeUrlLauncher.openHttpsUrl(context, rawUrl);
   }
 
   /// Copies the post's file URL or caption summary to the system clipboard.

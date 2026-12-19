@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -10,16 +11,48 @@ import '../../domain/models/saved_account.dart';
 import '../services/supabase_service.dart';
 import 'profile_repository.dart';
 
-/// Persists multiple signed-in OpenCampus accounts locally and switches between
-/// them cleanly using Supabase `setSession(refreshToken)` + `SignOutScope.local`.
+/// Abstraction over hardware-backed encrypted key-value storage for saved refresh tokens.
+abstract interface class SecureAccountStore {
+  /// Reads the value associated with [key], or `null` if absent.
+  Future<String?> read(String key);
+
+  /// Stores [value] under [key] encrypted at rest.
+  Future<void> write(String key, String value);
+
+  /// Deletes any value stored under [key].
+  Future<void> delete(String key);
+}
+
+class _FlutterSecureAccountStore implements SecureAccountStore {
+  const _FlutterSecureAccountStore([
+    FlutterSecureStorage storage = const FlutterSecureStorage(),
+  ]) : _storage = storage;
+
+  final FlutterSecureStorage _storage;
+
+  @override
+  Future<String?> read(String key) => _storage.read(key: key);
+
+  @override
+  Future<void> write(String key, String value) =>
+      _storage.write(key: key, value: value);
+
+  @override
+  Future<void> delete(String key) => _storage.delete(key: key);
+}
+
+/// Persists multiple signed-in OpenCampus accounts in Android Keystore / iOS
+/// Keychain backed secure storage and switches between them via `setSession`.
 class AccountRepository extends ChangeNotifier {
   /// Creates an [AccountRepository].
   AccountRepository({
     required SupabaseService supabaseService,
     required ProfileRepository profileRepository,
+    SecureAccountStore? secureStore,
     Future<SharedPreferences>? preferencesFuture,
   })  : _supabaseService = supabaseService,
         _profileRepository = profileRepository,
+        _secureStore = secureStore ?? const _FlutterSecureAccountStore(),
         _preferencesFuture =
             preferencesFuture ?? SharedPreferences.getInstance();
 
@@ -27,6 +60,7 @@ class AccountRepository extends ChangeNotifier {
 
   final SupabaseService _supabaseService;
   final ProfileRepository _profileRepository;
+  final SecureAccountStore _secureStore;
   final Future<SharedPreferences> _preferencesFuture;
 
   StreamSubscription<AuthState>? _authSub;
@@ -232,16 +266,16 @@ class AccountRepository extends ChangeNotifier {
     notifyListeners();
 
     if (removingActive) {
+      try {
+        await _supabaseService.signOut(scope: SignOutScope.global);
+      } catch (_) {
+        await _supabaseService.signOut(scope: SignOutScope.local);
+      }
       if (_accounts.isNotEmpty) {
-        final switched = await switchToAccount(
+        await switchToAccount(
           _accounts.first.id,
           recordCurrentBeforeSwitch: false,
         );
-        if (!switched) {
-          await _supabaseService.signOut(scope: SignOutScope.local);
-        }
-      } else {
-        await _supabaseService.signOut(scope: SignOutScope.local);
       }
     }
   }
@@ -288,8 +322,25 @@ class AccountRepository extends ChangeNotifier {
 
   Future<void> _loadFromStorage() async {
     try {
-      final prefs = await _preferencesFuture;
-      final raw = prefs.getString(_storageKey);
+      var raw = await _secureStore.read(_storageKey);
+      if (raw == null || raw.trim().isEmpty) {
+        final prefs = await _preferencesFuture;
+        final legacyRaw = prefs.getString(_storageKey);
+        if (legacyRaw != null && legacyRaw.trim().isNotEmpty) {
+          raw = legacyRaw;
+          await _secureStore.write(_storageKey, legacyRaw);
+          await prefs.remove(_storageKey);
+        }
+      } else {
+        // Ensure any leftover plaintext SharedPreferences token cache is scrubbed.
+        try {
+          final prefs = await _preferencesFuture;
+          if (prefs.containsKey(_storageKey)) {
+            await prefs.remove(_storageKey);
+          }
+        } catch (_) {}
+      }
+
       if (raw == null || raw.trim().isEmpty) {
         _accounts = const <SavedAccount>[];
         return;
@@ -313,11 +364,16 @@ class AccountRepository extends ChangeNotifier {
 
   Future<void> _saveToStorage() async {
     try {
-      final prefs = await _preferencesFuture;
       final encoded = jsonEncode(
         _accounts.map((account) => account.toJson()).toList(growable: false),
       );
-      await prefs.setString(_storageKey, encoded);
+      await _secureStore.write(_storageKey, encoded);
+      try {
+        final prefs = await _preferencesFuture;
+        if (prefs.containsKey(_storageKey)) {
+          await prefs.remove(_storageKey);
+        }
+      } catch (_) {}
     } catch (_) {
       // Ignore storage persistence errors on restricted contexts.
     }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -5,14 +7,19 @@ import '../../../../data/repositories/account_repository.dart';
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
+import '../../../../domain/models/activity_notification.dart';
+import '../../../../domain/models/post.dart';
 import '../../../core/widgets/floating_pill_dock.dart';
 import '../../../core/widgets/frosted_glass.dart';
+import '../../../core/widgets/user_avatar.dart';
 import '../../auth/views/account_switcher_sheet.dart';
 import '../../auth/views/auth_sheet.dart';
 import '../../composer/views/composer_sheet.dart';
 import '../../explore/views/explore_page.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../../feed/views/feed_page.dart';
+import '../../feed/views/post_detail_sheet.dart';
+import '../../profile/views/author_profile_page.dart';
 import '../../profile/views/profile_page.dart';
 
 /// Root shell with pure pitch-black OLED canvas, swipeable pages, and floating pill dock.
@@ -46,9 +53,13 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   late final FeedViewModel _feedViewModel;
   late final PageController _pageController;
+  StreamSubscription<ActivityNotification>? _notificationSub;
+  Timer? _bannerDismissTimer;
+  Timer? _presenceTimer;
+  ActivityNotification? _activeBanner;
   int _selectedIndex = 0;
   bool _isExitDialogOpen = false;
 
@@ -68,6 +79,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _pageController = PageController(initialPage: _selectedIndex);
     _feedViewModel = FeedViewModel(
       feedRepository: widget.feedRepository,
@@ -75,10 +87,105 @@ class _HomeShellState extends State<HomeShell> {
       profileRepository: widget.profileRepository,
       accountRepository: widget.accountRepository,
     )..initialize();
+    _notificationSub = _feedViewModel.liveNotifications.listen(
+      _showNotificationPopup,
+    );
+    _startPresenceHeartbeat();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _startPresenceHeartbeat();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _stopPresenceHeartbeat();
+    }
+  }
+
+  void _startPresenceHeartbeat() {
+    _presenceTimer?.cancel();
+    _touchPresence();
+    _presenceTimer = Timer.periodic(
+      const Duration(seconds: 60),
+      (_) => _touchPresence(),
+    );
+  }
+
+  void _stopPresenceHeartbeat() {
+    _presenceTimer?.cancel();
+    _presenceTimer = null;
+  }
+
+  Future<void> _touchPresence() async {
+    if (!widget.authRepository.isSignedIn) return;
+    try {
+      await widget.profileRepository.touchPresence();
+    } catch (_) {
+      // Ignore transient offline errors or test fakes without presence RPC.
+    }
+  }
+
+  void _showNotificationPopup(ActivityNotification item) {
+    if (!mounted) return;
+    _bannerDismissTimer?.cancel();
+    setState(() => _activeBanner = item);
+    _bannerDismissTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted && _activeBanner?.id == item.id) {
+        setState(() => _activeBanner = null);
+      }
+    });
+  }
+
+  Future<void> _handleTapBanner(ActivityNotification item) async {
+    _bannerDismissTimer?.cancel();
+    setState(() => _activeBanner = null);
+    await _feedViewModel.markNotificationRead(item);
+    if (!mounted) return;
+
+    if (item.kind == ActivityKind.follow || item.postId == null) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => AuthorProfilePage(
+            author: item.actor,
+            feedRepository: widget.feedRepository,
+            authRepository: widget.authRepository,
+            feedViewModel: _feedViewModel,
+            profileRepository: widget.profileRepository,
+            onEnsureSignedIn: _ensureSignedIn,
+          ),
+        ),
+      );
+      return;
+    }
+
+    var targetPost = _feedViewModel.allPosts.cast<Post?>().firstWhere(
+          (p) => p?.id == item.postId,
+          orElse: () => null,
+        );
+    targetPost ??= await widget.feedRepository.getPostById(item.postId!);
+    if (!mounted) return;
+    if (targetPost != null) {
+      await PostDetailSheet.show(
+        context,
+        post: targetPost,
+        feedRepository: widget.feedRepository,
+        authRepository: widget.authRepository,
+        canModerate: _feedViewModel.currentUserIsStaff,
+        onCommentCountDelta: (delta) =>
+            _feedViewModel.incrementCommentCount(targetPost!.id, delta),
+      );
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _stopPresenceHeartbeat();
+    _bannerDismissTimer?.cancel();
+    _notificationSub?.cancel();
     _pageController.dispose();
     _feedViewModel.dispose();
     super.dispose();
@@ -252,9 +359,113 @@ class _HomeShellState extends State<HomeShell> {
                   onCreateTap: _openCreateComposer,
                 ),
               ),
+              if (_activeBanner != null)
+                Positioned(
+                  top: 0,
+                  left: 12,
+                  right: 12,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520),
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: _RealtimeNotificationBanner(
+                            notification: _activeBanner!,
+                            onTap: () => _handleTapBanner(_activeBanner!),
+                            onDismiss: () {
+                              _bannerDismissTimer?.cancel();
+                              setState(() => _activeBanner = null);
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _RealtimeNotificationBanner extends StatelessWidget {
+  const _RealtimeNotificationBanner({
+    required this.notification,
+    required this.onTap,
+    required this.onDismiss,
+  });
+
+  final ActivityNotification notification;
+  final VoidCallback onTap;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final actorName = notification.actor.primaryLabel;
+
+    final String message = switch (notification.kind) {
+      ActivityKind.like => '$actorName liked your post ❤️',
+      ActivityKind.comment => '$actorName commented on your post 💬',
+      ActivityKind.follow => '$actorName started following you 👤',
+    };
+
+    return FrostedGlassSurface(
+      borderRadius: 18,
+      blurSigma: 18,
+      tintColor: isDark ? const Color(0xFF15161B) : Colors.white,
+      backgroundOpacity: isDark ? 0.72 : 0.86,
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      child: Row(
+        children: [
+          UserAvatar(
+            name: actorName,
+            avatarUrl: notification.actor.avatarUrl,
+            radius: 18,
+            decorative: true,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  message,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+                Text(
+                  notification.kind == ActivityKind.follow
+                      ? 'Tap to view profile'
+                      : 'Tap to open post',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Dismiss notification',
+            onPressed: onDismiss,
+            icon: Icon(
+              Icons.close_rounded,
+              size: 18,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
     );
   }

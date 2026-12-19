@@ -31,14 +31,28 @@ class _FakeFeedRepository extends Fake implements FeedRepository {
   final List<Post> _posts;
 
   @override
-  Future<List<Post>> getPosts({MediaKind? mediaKind, String? authorId}) async {
-    return _posts;
+  Future<List<Post>> getPosts({
+    MediaKind? mediaKind,
+    String? authorId,
+    int offset = 0,
+    int limit = FeedRepository.defaultPageSize,
+  }) async {
+    return offset > 0 ? const <Post>[] : _posts;
   }
 
   @override
   Future<List<ActivityNotification>> getNotifications() async {
     return const <ActivityNotification>[];
   }
+
+  @override
+  Future<int> getUnreadNotificationCount() async => 0;
+
+  @override
+  Future<void> removeRealtimeChannel(RealtimeChannel channel) async {}
+
+  @override
+  Future<void> markAllNotificationsRead() async {}
 }
 
 void main() {
