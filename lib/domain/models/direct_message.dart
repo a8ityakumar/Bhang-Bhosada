@@ -13,20 +13,27 @@ class DirectMessage {
     required this.recipientId,
     required this.body,
     required this.createdAt,
+    this.readAt,
   });
 
   /// Constructs a [DirectMessage] from a Supabase JSON map.
   factory DirectMessage.fromJson(Map<String, dynamic> json) {
     final rawCreated = json['created_at'];
-    final parsed = rawCreated is String
+    final parsedCreated = rawCreated is String
         ? (DateTime.tryParse(rawCreated)?.toLocal() ?? DateTime.now())
         : DateTime.now();
+    final rawRead = json['read_at'];
+    final parsedRead =
+        rawRead is String && rawRead.trim().isNotEmpty
+            ? DateTime.tryParse(rawRead)?.toLocal()
+            : null;
     return DirectMessage(
       id: json['id']?.toString() ?? '',
       senderId: json['sender_id']?.toString() ?? '',
       recipientId: json['recipient_id']?.toString() ?? '',
       body: (json['body'] as String?) ?? '',
-      createdAt: parsed,
+      createdAt: parsedCreated,
+      readAt: parsedRead,
     );
   }
 
@@ -45,9 +52,40 @@ class DirectMessage {
   /// Local creation timestamp.
   final DateTime createdAt;
 
+  /// Local timestamp when the recipient marked this message as read (`null` if unread).
+  final DateTime? readAt;
+
+  /// Returns a copy with updated fields.
+  DirectMessage copyWith({
+    DateTime? readAt,
+  }) {
+    return DirectMessage(
+      id: id,
+      senderId: senderId,
+      recipientId: recipientId,
+      body: body,
+      createdAt: createdAt,
+      readAt: readAt ?? this.readAt,
+    );
+  }
+
   /// Returns whether this message was authored by [currentUserId].
   bool isMine(String? currentUserId) =>
       currentUserId != null && senderId == currentUserId;
+
+  /// True when the recipient has seen this message.
+  bool get isRead => readAt != null;
+
+  /// Formats a human-readable read receipt label like `"Seen 5m ago"`.
+  static String formatSeenLabel(DateTime readAt, [DateTime? now]) {
+    final reference = (now ?? DateTime.now()).toLocal();
+    final diff = reference.difference(readAt);
+    if (diff.inSeconds < 60) return 'Seen just now';
+    if (diff.inMinutes < 60) return 'Seen ${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return 'Seen ${diff.inHours}h ago';
+    if (diff.inDays < 7) return 'Seen ${diff.inDays}d ago';
+    return 'Seen ${(diff.inDays / 7).floor()}w ago';
+  }
 }
 
 /// Summary row shown in the Chats inbox list.
@@ -60,6 +98,8 @@ class ChatConversationSummary {
     required this.lastMessageAt,
     required this.lastMessageIsMine,
     this.presence,
+    this.unreadCount = 0,
+    this.lastMessageReadAt,
   });
 
   /// Conversation partner profile.
@@ -77,13 +117,21 @@ class ChatConversationSummary {
   /// Optional online / last-seen presence for [peer] (`null` when hidden/unavailable).
   final UserPresence? presence;
 
-  /// Returns a copy with updated [presence].
+  /// Number of unread incoming messages from [peer] (`read_at == null`).
+  final int unreadCount;
+
+  /// When [peer] read the caller's last sent message (`null` if unread or peer sent last).
+  final DateTime? lastMessageReadAt;
+
+  /// Returns a copy with updated fields.
   ChatConversationSummary copyWith({
     AppProfile? peer,
     String? lastMessage,
     DateTime? lastMessageAt,
     bool? lastMessageIsMine,
     UserPresence? presence,
+    int? unreadCount,
+    DateTime? lastMessageReadAt,
   }) {
     return ChatConversationSummary(
       peer: peer ?? this.peer,
@@ -91,8 +139,16 @@ class ChatConversationSummary {
       lastMessageAt: lastMessageAt ?? this.lastMessageAt,
       lastMessageIsMine: lastMessageIsMine ?? this.lastMessageIsMine,
       presence: presence ?? this.presence,
+      unreadCount: unreadCount ?? this.unreadCount,
+      lastMessageReadAt: lastMessageReadAt ?? this.lastMessageReadAt,
     );
   }
+
+  /// True when there is at least one unread message from [peer].
+  bool get hasUnread => unreadCount > 0;
+
+  /// True when the caller's last message has been seen by [peer].
+  bool get isLastMessageSeen => lastMessageIsMine && lastMessageReadAt != null;
 
   /// Compact preview text prefixed with `You: ` when sent by the caller.
   String get previewText =>

@@ -1092,7 +1092,7 @@ class SupabaseService {
   }) async {
     final rows = await _client
         .from('direct_messages')
-        .select('id, sender_id, recipient_id, body, created_at')
+        .select('id, sender_id, recipient_id, body, created_at, read_at')
         .or('sender_id.eq.$userId,recipient_id.eq.$userId')
         .order('created_at', ascending: false)
         .limit(limit);
@@ -1107,7 +1107,7 @@ class SupabaseService {
   }) async {
     final rows = await _client
         .from('direct_messages')
-        .select('id, sender_id, recipient_id, body, created_at')
+        .select('id, sender_id, recipient_id, body, created_at, read_at')
         .or(
           'and(sender_id.eq.$userId,recipient_id.eq.$peerId),'
           'and(sender_id.eq.$peerId,recipient_id.eq.$userId)',
@@ -1130,8 +1130,38 @@ class SupabaseService {
           'recipient_id': recipientId,
           'body': body.trim(),
         })
-        .select('id, sender_id, recipient_id, body, created_at')
+        .select('id, sender_id, recipient_id, body, created_at, read_at')
         .single();
+  }
+
+  /// Marks all incoming messages from [peerId] as read via `mark_dm_read` RPC.
+  Future<void> markDirectMessagesRead(String peerId) async {
+    const candidateParams = <String>[
+      'p_peer_id',
+      'p_sender_id',
+      'peer_id',
+      'other_user_id',
+      'sender_id',
+    ];
+    PostgrestException? lastMissingParam;
+    for (final paramName in candidateParams) {
+      try {
+        await _client.rpc(
+          'mark_dm_read',
+          params: <String, dynamic>{paramName: peerId},
+        );
+        return;
+      } on PostgrestException catch (error) {
+        if (error.code == 'PGRST202' || error.code == '42883') {
+          lastMissingParam = error;
+          continue;
+        }
+        rethrow;
+      }
+    }
+    if (lastMissingParam != null) {
+      throw lastMissingParam;
+    }
   }
 
   /// Deletes a direct message by [messageId] (RLS restricts to sender).
@@ -1158,6 +1188,29 @@ class SupabaseService {
             value: userId,
           ),
           callback: (payload) => onMessage(payload.newRecord),
+        )
+        .subscribe();
+  }
+
+  /// Subscribes to real-time UPDATE events (e.g. `read_at`) on messages sent by [userId].
+  RealtimeChannel subscribeToDirectMessageUpdates(
+    String userId,
+    void Function(Map<String, dynamic> updatedRecord) onUpdate, {
+    String? channelSuffix,
+  }) {
+    final suffix = channelSuffix ?? DateTime.now().microsecondsSinceEpoch;
+    return _client
+        .channel('direct_messages_upd-$userId-$suffix')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'direct_messages',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'sender_id',
+            value: userId,
+          ),
+          callback: (payload) => onUpdate(payload.newRecord),
         )
         .subscribe();
   }

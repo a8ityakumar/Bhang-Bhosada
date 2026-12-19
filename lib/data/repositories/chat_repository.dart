@@ -32,11 +32,15 @@ class ChatRepository {
     if (rows.isEmpty) return const <ChatConversationSummary>[];
 
     final latestByPeer = <String, DirectMessage>{};
+    final unreadByPeer = <String, int>{};
     for (final row in rows) {
       final msg = DirectMessage.fromJson(row);
       final peerId = msg.senderId == userId ? msg.recipientId : msg.senderId;
       if (peerId.isEmpty || peerId == userId) continue;
       latestByPeer.putIfAbsent(peerId, () => msg);
+      if (msg.recipientId == userId && msg.readAt == null) {
+        unreadByPeer[peerId] = (unreadByPeer[peerId] ?? 0) + 1;
+      }
     }
 
     if (latestByPeer.isEmpty) return const <ChatConversationSummary>[];
@@ -70,6 +74,8 @@ class ChatRepository {
           lastMessageAt: msg.createdAt,
           lastMessageIsMine: msg.senderId == userId,
           presence: presenceResults[i],
+          unreadCount: unreadByPeer[peerId] ?? 0,
+          lastMessageReadAt: msg.senderId == userId ? msg.readAt : null,
         ),
       );
     }
@@ -118,6 +124,11 @@ class ChatRepository {
     return _service.deleteDirectMessage(messageId);
   }
 
+  /// Marks all unread incoming messages from [peerId] as read.
+  Future<void> markConversationRead(String peerId) {
+    return _service.markDirectMessagesRead(peerId);
+  }
+
   /// Subscribes to incoming direct messages addressed to [userId].
   RealtimeChannel watchIncomingMessages(
     String userId,
@@ -127,6 +138,19 @@ class ChatRepository {
     return _service.subscribeToDirectMessages(
       userId,
       (record) => onMessage(DirectMessage.fromJson(record)),
+      channelSuffix: channelSuffix,
+    );
+  }
+
+  /// Subscribes to read-receipt UPDATE events on direct messages sent by [userId].
+  RealtimeChannel watchMessageUpdates(
+    String userId,
+    void Function(DirectMessage message) onUpdate, {
+    String? channelSuffix,
+  }) {
+    return _service.subscribeToDirectMessageUpdates(
+      userId,
+      (record) => onUpdate(DirectMessage.fromJson(record)),
       channelSuffix: channelSuffix,
     );
   }

@@ -10,6 +10,7 @@ class DockDestination {
     required this.label,
     required this.icon,
     required this.selectedIcon,
+    this.badgeCount = 0,
   });
 
   /// Short accessible tab label.
@@ -20,6 +21,9 @@ class DockDestination {
 
   /// Icon shown when selected.
   final IconData selectedIcon;
+
+  /// Optional unread badge count rendered on the icon corner.
+  final int badgeCount;
 }
 
 /// Centered Nothing-inspired frosted glass pill dock: compact navigation tabs
@@ -120,10 +124,43 @@ class _DockIconButton extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
-                  selected ? destination.selectedIcon : destination.icon,
-                  size: 24,
-                  color: selected ? activeColor : inactiveColor,
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(
+                      selected ? destination.selectedIcon : destination.icon,
+                      size: 24,
+                      color: selected ? activeColor : inactiveColor,
+                    ),
+                    if (destination.badgeCount > 0)
+                      Positioned(
+                        top: -5,
+                        right: -8,
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minWidth: 16,
+                            minHeight: 16,
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFF4D4F),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            destination.badgeCount > 99
+                                ? '99+'
+                                : '${destination.badgeCount}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              height: 1.0,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 3),
                 AnimatedContainer(

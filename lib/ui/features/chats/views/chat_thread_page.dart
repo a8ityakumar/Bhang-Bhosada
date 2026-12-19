@@ -12,9 +12,11 @@ import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/direct_message.dart';
 import '../../../../domain/models/user_presence.dart';
 import '../../../core/widgets/frosted_glass.dart';
+import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/user_avatar.dart';
 
-/// Individual 1-to-1 direct message thread with live incoming messages and presence header.
+/// Individual 1-to-1 direct message thread with live incoming messages,
+/// role badges, presence header, and live "Seen Xm ago" read receipts.
 class ChatThreadPage extends StatefulWidget {
   /// Creates a [ChatThreadPage].
   const ChatThreadPage({
@@ -51,7 +53,9 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
 
   List<DirectMessage> _messages = const <DirectMessage>[];
   UserPresence? _presence;
-  RealtimeChannel? _channel;
+  RealtimeChannel? _insertChannel;
+  RealtimeChannel? _updateChannel;
+  Timer? _seenTickTimer;
   bool _isLoading = true;
   bool _isSending = false;
   String? _errorMessage;
@@ -62,15 +66,29 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
   void initState() {
     super.initState();
     _presence = widget.initialPresence;
+    _seenTickTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) {
+        if (mounted && _messages.any((m) => m.isMine(_myId) && m.isRead)) {
+          setState(() {});
+        }
+      },
+    );
     _initialize();
   }
 
   @override
   void dispose() {
-    final channel = _channel;
-    _channel = null;
-    if (channel != null) {
-      unawaited(widget.chatRepository.removeRealtimeChannel(channel));
+    _seenTickTimer?.cancel();
+    final insertCh = _insertChannel;
+    _insertChannel = null;
+    if (insertCh != null) {
+      unawaited(widget.chatRepository.removeRealtimeChannel(insertCh));
+    }
+    final updateCh = _updateChannel;
+    _updateChannel = null;
+    if (updateCh != null) {
+      unawaited(widget.chatRepository.removeRealtimeChannel(updateCh));
     }
     _inputController.dispose();
     _scrollController.dispose();
@@ -89,15 +107,16 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
       return;
     }
 
-    _subscribeIncoming(myId);
+    _subscribeRealtime(myId);
     await Future.wait<void>(<Future<void>>[
       _loadMessages(myId),
       _refreshPresence(),
+      _markRead(),
     ]);
   }
 
-  void _subscribeIncoming(String myId) {
-    _channel = widget.chatRepository.watchIncomingMessages(
+  void _subscribeRealtime(String myId) {
+    _insertChannel = widget.chatRepository.watchIncomingMessages(
       myId,
       (message) {
         if (!mounted) return;
@@ -107,9 +126,34 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
           _messages = <DirectMessage>[..._messages, message];
         });
         _scrollToBottom();
+        unawaited(_markRead());
       },
-      channelSuffix: 'thread-${widget.peer.id}',
+      channelSuffix: 'thread-in-${widget.peer.id}',
     );
+
+    _updateChannel = widget.chatRepository.watchMessageUpdates(
+      myId,
+      (updated) {
+        if (!mounted) return;
+        if (updated.recipientId != widget.peer.id) return;
+        final idx = _messages.indexWhere((m) => m.id == updated.id);
+        if (idx == -1) return;
+        final current = _messages[idx];
+        if (current.readAt == updated.readAt) return;
+        final nextList = List<DirectMessage>.from(_messages);
+        nextList[idx] = current.copyWith(readAt: updated.readAt);
+        setState(() => _messages = nextList);
+      },
+      channelSuffix: 'thread-upd-${widget.peer.id}',
+    );
+  }
+
+  Future<void> _markRead() async {
+    try {
+      await widget.chatRepository.markConversationRead(widget.peer.id);
+    } catch (_) {
+      // Ignore transient errors or test fakes without mark_dm_read RPC.
+    }
   }
 
   Future<void> _loadMessages(String myId) async {
@@ -246,6 +290,15 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     }
   }
 
+  int _lastSentMessageIndex() {
+    final myId = _myId;
+    if (myId == null) return -1;
+    for (var i = _messages.length - 1; i >= 0; i--) {
+      if (_messages[i].isMine(myId)) return i;
+    }
+    return -1;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -255,6 +308,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     final statusText = _presence != null && _presence!.showPresence
         ? _presence!.formatStatus()
         : '';
+    final lastMineIndex = _lastSentMessageIndex();
 
     return Scaffold(
       body: FrostedBackdrop(
@@ -270,7 +324,10 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                       IconButton(
                         tooltip: 'Back',
                         onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+                        icon: const Icon(
+                          Icons.arrow_back_ios_new_rounded,
+                          size: 20,
+                        ),
                       ),
                       const SizedBox(width: 2),
                       Stack(
@@ -306,14 +363,28 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              widget.peer.primaryLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: scheme.onSurface,
-                              ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    widget.peer.primaryLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: scheme.onSurface,
+                                    ),
+                                  ),
+                                ),
+                                if (widget.peer.hasBadge) ...[
+                                  const SizedBox(width: 5),
+                                  RoleBadge(
+                                    profile: widget.peer,
+                                    compact: true,
+                                  ),
+                                ],
+                              ],
                             ),
                             if (statusText.isNotEmpty)
                               Text(
@@ -324,11 +395,14 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                                   color: isOnline
                                       ? const Color(0xFF22C55E)
                                       : scheme.onSurfaceVariant,
-                                  fontWeight:
-                                      isOnline ? FontWeight.w600 : FontWeight.w500,
+                                  fontWeight: isOnline
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
                                 ),
                               )
-                            else if ((widget.peer.username ?? '').trim().isNotEmpty)
+                            else if ((widget.peer.username ?? '')
+                                .trim()
+                                .isNotEmpty)
                               Text(
                                 widget.peer.handleLabel,
                                 maxLines: 1,
@@ -394,15 +468,23 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                               )
                             : ListView.builder(
                                 controller: _scrollController,
-                                padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
+                                padding:
+                                    const EdgeInsets.fromLTRB(14, 14, 14, 16),
                                 itemCount: _messages.length,
                                 itemBuilder: (context, index) {
                                   final msg = _messages[index];
                                   final mine = msg.isMine(_myId);
+                                  final seenLabel = (index == lastMineIndex &&
+                                          msg.readAt != null)
+                                      ? DirectMessage.formatSeenLabel(
+                                          msg.readAt!,
+                                        )
+                                      : null;
                                   return _MessageBubble(
                                     message: msg,
                                     isMine: mine,
                                     isDark: isDark,
+                                    seenLabel: seenLabel,
                                     onLongPress: mine
                                         ? () => _confirmDeleteMessage(msg)
                                         : null,
@@ -462,7 +544,10 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : const Icon(Icons.arrow_upward_rounded, size: 20),
+                              : const Icon(
+                                  Icons.arrow_upward_rounded,
+                                  size: 20,
+                                ),
                         ),
                       ],
                     ),
@@ -482,12 +567,14 @@ class _MessageBubble extends StatelessWidget {
     required this.message,
     required this.isMine,
     required this.isDark,
+    this.seenLabel,
     this.onLongPress,
   });
 
   final DirectMessage message;
   final bool isMine;
   final bool isDark;
+  final String? seenLabel;
   final VoidCallback? onLongPress;
 
   @override
@@ -543,9 +630,13 @@ class _MessageBubble extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Text(
-                  timeStr,
+                  seenLabel != null ? '$timeStr · $seenLabel' : timeStr,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
+                    color: seenLabel != null
+                        ? scheme.secondary
+                        : scheme.onSurfaceVariant,
+                    fontWeight:
+                        seenLabel != null ? FontWeight.w600 : FontWeight.w400,
                     fontSize: 10.5,
                   ),
                 ),

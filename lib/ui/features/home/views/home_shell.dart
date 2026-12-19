@@ -67,6 +67,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Timer? _presenceTimer;
   ActivityNotification? _activeBanner;
   int _selectedIndex = 0;
+  int _unreadChatsCount = 0;
   bool _isExitDialogOpen = false;
 
   static const List<DockDestination> _baseDestinations = <DockDestination>[
@@ -82,14 +83,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     ),
   ];
 
-  static const DockDestination _chatsDestination = DockDestination(
-    label: 'Chats',
-    icon: Icons.chat_bubble_outline_rounded,
-    selectedIcon: Icons.chat_bubble_rounded,
-  );
-
   List<DockDestination> get _destinations => widget.chatRepository != null
-      ? <DockDestination>[..._baseDestinations, _chatsDestination]
+      ? <DockDestination>[
+          ..._baseDestinations,
+          DockDestination(
+            label: 'Chats',
+            icon: Icons.chat_bubble_outline_rounded,
+            selectedIcon: Icons.chat_bubble_rounded,
+            badgeCount: _unreadChatsCount,
+          ),
+        ]
       : _baseDestinations;
 
   @override
@@ -107,6 +110,21 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       _showNotificationPopup,
     );
     _startPresenceHeartbeat();
+    _refreshUnreadChatsCount();
+  }
+
+  Future<void> _refreshUnreadChatsCount() async {
+    final chatRepo = widget.chatRepository;
+    final myId = widget.authRepository.currentUser?.id;
+    if (chatRepo == null || myId == null) return;
+    try {
+      final convos = await chatRepo.getConversations(myId);
+      if (!mounted) return;
+      final total = convos.fold<int>(0, (sum, c) => sum + c.unreadCount);
+      if (total != _unreadChatsCount) {
+        setState(() => _unreadChatsCount = total);
+      }
+    } catch (_) {}
   }
 
   @override
@@ -356,6 +374,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           onOpenProfileTab: _openAccountPage,
           onLongPressAccount:
               widget.accountRepository != null ? _openAccountSwitcher : null,
+          onUnreadCountChanged: (count) {
+            if (mounted && count != _unreadChatsCount) {
+              setState(() => _unreadChatsCount = count);
+            }
+          },
         ),
     ];
 

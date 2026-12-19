@@ -136,7 +136,24 @@ class _FakeChatRepository extends Fake implements ChatRepository {
       const <ChatConversationSummary>[];
   List<DirectMessage> threadMessages = const <DirectMessage>[];
   void Function(DirectMessage message)? onIncomingMessage;
+  void Function(DirectMessage message)? onMessageUpdate;
+  final List<String> markedReadPeerIds = <String>[];
   int removedChannels = 0;
+
+  @override
+  Future<void> markConversationRead(String peerId) async {
+    markedReadPeerIds.add(peerId);
+  }
+
+  @override
+  RealtimeChannel watchMessageUpdates(
+    String userId,
+    void Function(DirectMessage message) onUpdate, {
+    String? channelSuffix,
+  }) {
+    onMessageUpdate = onUpdate;
+    return _FakeRealtimeChannel();
+  }
 
   @override
   Future<List<ChatConversationSummary>> getConversations(
@@ -284,7 +301,135 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
-    expect(chat.removedChannels, 1);
+    expect(chat.removedChannels, greaterThanOrEqualTo(1));
+    await auth.dispose();
+  });
+
+  testWidgets(
+      'ChatsPage shows role badge, unread count badge, and Seen status',
+      (WidgetTester tester) async {
+    final auth = _FakeAuthRepository();
+    final profile = _FakeProfileRepository();
+    final feed = _FakeFeedRepository();
+    final reportedUnreads = <int>[];
+    final chat = _FakeChatRepository()
+      ..conversations = <ChatConversationSummary>[
+        ChatConversationSummary(
+          peer: const AppProfile(
+            id: 'u2',
+            displayName: 'Aditya Owner',
+            username: 'a8ityakumar',
+            role: ProfileRole.owner,
+            isVerified: true,
+          ),
+          lastMessage: 'Kal milte hain',
+          lastMessageAt: DateTime.now().subtract(const Duration(minutes: 2)),
+          lastMessageIsMine: false,
+          unreadCount: 3,
+        ),
+        ChatConversationSummary(
+          peer: const AppProfile(
+            id: 'u3',
+            displayName: 'Riya Sharma',
+            username: 'riya',
+            isVerified: true,
+          ),
+          lastMessage: 'Notes bhej diye',
+          lastMessageAt: DateTime.now().subtract(const Duration(minutes: 10)),
+          lastMessageIsMine: true,
+          lastMessageReadAt:
+              DateTime.now().subtract(const Duration(minutes: 5)),
+        ),
+      ];
+    final vm = FeedViewModel(
+      feedRepository: feed,
+      authRepository: auth,
+      profileRepository: profile,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: ChatsPage(
+          authRepository: auth,
+          profileRepository: profile,
+          chatRepository: chat,
+          feedViewModel: vm,
+          onEnsureSignedIn: () async => true,
+          onUnreadCountChanged: reportedUnreads.add,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey<String>('role-badge-gold')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('role-badge-blue')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('chat-unread-u2')), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('Seen'), findsOneWidget);
+    expect(reportedUnreads.last, 3);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    vm.dispose();
+    await auth.dispose();
+  });
+
+  testWidgets(
+      'ChatThreadPage shows role badge, calls markConversationRead, and updates Seen live',
+      (WidgetTester tester) async {
+    final auth = _FakeAuthRepository();
+    final profile = _FakeProfileRepository();
+    final chat = _FakeChatRepository()
+      ..threadMessages = <DirectMessage>[
+        DirectMessage(
+          id: 'm-mine',
+          senderId: 'u1',
+          recipientId: 'u2',
+          body: 'Are you free?',
+          createdAt: DateTime.now().subtract(const Duration(minutes: 8)),
+        ),
+      ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: ChatThreadPage(
+          peer: const AppProfile(
+            id: 'u2',
+            displayName: 'Aditya Owner',
+            username: 'a8ityakumar',
+            role: ProfileRole.owner,
+            isVerified: true,
+          ),
+          chatRepository: chat,
+          authRepository: auth,
+          profileRepository: profile,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey<String>('role-badge-gold')), findsOneWidget);
+    expect(chat.markedReadPeerIds, <String>['u2']);
+    expect(find.textContaining('Seen'), findsNothing);
+
+    // Realtime UPDATE marks my sent message as read 5 minutes ago
+    chat.onMessageUpdate!(
+      DirectMessage(
+        id: 'm-mine',
+        senderId: 'u1',
+        recipientId: 'u2',
+        body: 'Are you free?',
+        createdAt: DateTime.now().subtract(const Duration(minutes: 8)),
+        readAt: DateTime.now().subtract(const Duration(minutes: 5)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Seen 5m ago'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
     await auth.dispose();
   });
 

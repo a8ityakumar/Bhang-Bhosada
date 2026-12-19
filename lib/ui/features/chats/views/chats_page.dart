@@ -10,11 +10,13 @@ import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/direct_message.dart';
 import '../../../../domain/models/user_presence.dart';
 import '../../../core/widgets/frosted_glass.dart';
+import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import 'chat_thread_page.dart';
 
-/// Direct-messages inbox matching the minimal OLED Chat layout with live updates and search.
+/// Direct-messages inbox with role/verified ticks, unread highlights,
+/// live Seen indicators, search, and Suggested empty state.
 class ChatsPage extends StatefulWidget {
   /// Creates a [ChatsPage].
   const ChatsPage({
@@ -26,6 +28,7 @@ class ChatsPage extends StatefulWidget {
     required this.onEnsureSignedIn,
     this.onOpenProfileTab,
     this.onLongPressAccount,
+    this.onUnreadCountChanged,
   });
 
   /// Repository supplying active auth session.
@@ -49,6 +52,9 @@ class ChatsPage extends StatefulWidget {
   /// Optional callback when long-pressing the left account avatar to switch accounts.
   final VoidCallback? onLongPressAccount;
 
+  /// Notifies the parent shell whenever total unread DMs change.
+  final ValueChanged<int>? onUnreadCountChanged;
+
   @override
   State<ChatsPage> createState() => _ChatsPageState();
 }
@@ -56,7 +62,8 @@ class ChatsPage extends StatefulWidget {
 class _ChatsPageState extends State<ChatsPage> {
   final TextEditingController _searchController = TextEditingController();
   Timer? _searchDebounce;
-  RealtimeChannel? _channel;
+  RealtimeChannel? _insertChannel;
+  RealtimeChannel? _updateChannel;
   String? _subscribedUserId;
 
   List<ChatConversationSummary> _conversations =
@@ -79,37 +86,68 @@ class _ChatsPageState extends State<ChatsPage> {
   void dispose() {
     _searchDebounce?.cancel();
     _searchController.dispose();
-    _removeSubscription();
+    _removeSubscriptions();
     super.dispose();
   }
 
-  void _removeSubscription() {
-    final channel = _channel;
-    _channel = null;
-    _subscribedUserId = null;
-    if (channel != null) {
-      unawaited(widget.chatRepository.removeRealtimeChannel(channel));
-    }
+  void _emitUnreadCount(List<ChatConversationSummary> list) {
+    final total = list.fold<int>(0, (sum, c) => sum + c.unreadCount);
+    widget.onUnreadCountChanged?.call(total);
   }
 
-  void _syncSubscription(String? userId) {
+  void _removeSubscriptions() {
+    final inCh = _insertChannel;
+    _insertChannel = null;
+    if (inCh != null) {
+      unawaited(widget.chatRepository.removeRealtimeChannel(inCh));
+    }
+    final updCh = _updateChannel;
+    _updateChannel = null;
+    if (updCh != null) {
+      unawaited(widget.chatRepository.removeRealtimeChannel(updCh));
+    }
+    _subscribedUserId = null;
+  }
+
+  void _syncSubscriptions(String? userId) {
     if (userId == null) {
-      _removeSubscription();
+      _removeSubscriptions();
       return;
     }
-    if (_subscribedUserId == userId && _channel != null) return;
-    _removeSubscription();
+    if (_subscribedUserId == userId &&
+        _insertChannel != null &&
+        _updateChannel != null) {
+      return;
+    }
+    _removeSubscriptions();
     _subscribedUserId = userId;
-    _channel = widget.chatRepository.watchIncomingMessages(
+    _insertChannel = widget.chatRepository.watchIncomingMessages(
       userId,
       (_) => unawaited(_loadInbox(silent: true)),
-      channelSuffix: 'inbox',
+      channelSuffix: 'inbox-in',
+    );
+    _updateChannel = widget.chatRepository.watchMessageUpdates(
+      userId,
+      (updated) {
+        if (!mounted || updated.readAt == null) return;
+        final idx = _conversations.indexWhere(
+          (c) => c.peer.id == updated.recipientId && c.lastMessageIsMine,
+        );
+        if (idx == -1) {
+          unawaited(_loadInbox(silent: true));
+          return;
+        }
+        final next = List<ChatConversationSummary>.from(_conversations);
+        next[idx] = next[idx].copyWith(lastMessageReadAt: updated.readAt);
+        setState(() => _conversations = next);
+      },
+      channelSuffix: 'inbox-upd',
     );
   }
 
   Future<void> _loadInbox({bool silent = false}) async {
     final myId = _myId;
-    _syncSubscription(myId);
+    _syncSubscriptions(myId);
 
     if (myId == null) {
       if (mounted) {
@@ -118,6 +156,7 @@ class _ChatsPageState extends State<ChatsPage> {
           _suggestedProfiles = const <AppProfile>[];
           _isLoading = false;
         });
+        _emitUnreadCount(const <ChatConversationSummary>[]);
       }
       return;
     }
@@ -144,6 +183,7 @@ class _ChatsPageState extends State<ChatsPage> {
         _suggestedProfiles = suggested;
         _isLoading = false;
       });
+      _emitUnreadCount(conversations);
     } catch (_) {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -172,9 +212,8 @@ class _ChatsPageState extends State<ChatsPage> {
         if (!mounted || _query != query) return;
         final myId = _myId;
         setState(() {
-          _searchProfiles = found
-              .where((p) => p.id != myId)
-              .toList(growable: false);
+          _searchProfiles =
+              found.where((p) => p.id != myId).toList(growable: false);
           _isSearching = false;
         });
       } catch (_) {
@@ -187,6 +226,15 @@ class _ChatsPageState extends State<ChatsPage> {
 
   Future<void> _openThread(AppProfile peer, {UserPresence? presence}) async {
     if (!await widget.onEnsureSignedIn() || !mounted) return;
+    // Optimistically clear unread highlight right as the user opens the chat.
+    final idx = _conversations.indexWhere((c) => c.peer.id == peer.id);
+    if (idx != -1 && _conversations[idx].unreadCount > 0) {
+      final next = List<ChatConversationSummary>.from(_conversations);
+      next[idx] = next[idx].copyWith(unreadCount: 0);
+      setState(() => _conversations = next);
+      _emitUnreadCount(next);
+    }
+
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ChatThreadPage(
@@ -222,13 +270,11 @@ class _ChatsPageState extends State<ChatsPage> {
 
     final filteredConversations = queryLower.isEmpty
         ? _conversations
-        : _conversations
-            .where((c) {
-              return c.peer.primaryLabel.toLowerCase().contains(queryLower) ||
-                  c.peer.handleLabel.toLowerCase().contains(queryLower) ||
-                  c.lastMessage.toLowerCase().contains(queryLower);
-            })
-            .toList(growable: false);
+        : _conversations.where((c) {
+            return c.peer.primaryLabel.toLowerCase().contains(queryLower) ||
+                c.peer.handleLabel.toLowerCase().contains(queryLower) ||
+                c.lastMessage.toLowerCase().contains(queryLower);
+          }).toList(growable: false);
 
     final existingPeerIds = _conversations.map((c) => c.peer.id).toSet();
     final newChatMatches = _query.isEmpty
@@ -539,6 +585,7 @@ class _ConversationTile extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final online = summary.isPeerOnline;
+    final unread = summary.hasUnread;
 
     return InkWell(
       onTap: onTap,
@@ -586,11 +633,16 @@ class _ConversationTile extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                            fontWeight:
+                                unread ? FontWeight.w800 : FontWeight.w700,
                             color: scheme.onSurface,
                           ),
                         ),
                       ),
+                      if (summary.peer.hasBadge) ...[
+                        const SizedBox(width: 4),
+                        RoleBadge(profile: summary.peer, compact: true),
+                      ],
                       if ((summary.peer.username ?? '').trim().isNotEmpty) ...[
                         const SizedBox(width: 6),
                         Flexible(
@@ -607,23 +659,78 @@ class _ConversationTile extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 3),
-                  Text(
-                    summary.previewText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          summary.previewText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: unread
+                                ? scheme.onSurface
+                                : scheme.onSurfaceVariant,
+                            fontWeight:
+                                unread ? FontWeight.w700 : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                      if (summary.isLastMessageSeen) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          'Seen',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.secondary,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 10.5,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            Text(
-              timeLabel,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  timeLabel,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: unread ? scheme.onSurface : scheme.onSurfaceVariant,
+                    fontWeight: unread ? FontWeight.w700 : FontWeight.w400,
+                  ),
+                ),
+                if (unread) ...[
+                  const SizedBox(height: 5),
+                  Container(
+                    key: ValueKey<String>('chat-unread-${summary.peer.id}'),
+                    constraints: const BoxConstraints(
+                      minWidth: 18,
+                      minHeight: 18,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF3B82F6),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      summary.unreadCount > 99
+                          ? '99+'
+                          : '${summary.unreadCount}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        height: 1.0,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ],
         ),
@@ -661,14 +768,25 @@ class _SuggestedUserTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  profile.primaryLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: scheme.onSurface,
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        profile.primaryLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    if (profile.hasBadge) ...[
+                      const SizedBox(width: 4),
+                      RoleBadge(profile: profile, compact: true),
+                    ],
+                  ],
                 ),
                 Text(
                   profile.handleLabel,
