@@ -266,7 +266,9 @@ class PostCard extends StatelessWidget {
                         height: 290,
                         borderRadius: 17.5,
                         itemCount: post.imageUrls.length,
-                        onTapSlide: (_) => onOpenAttachment(),
+                        onTapSlide: onOpenAttachment == null
+                            ? null
+                            : (_) => onOpenAttachment!(),
                         itemBuilder: (context, index) {
                           final url = post.imageUrls[index];
                           return Image.network(

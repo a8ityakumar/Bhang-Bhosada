@@ -21,14 +21,14 @@ class _FakeMediaProcessor extends MediaProcessingService {
   const _FakeMediaProcessor();
 
   @override
-  Future<ProcessedPhoto> compressPhoto({
+  Future<ProcessedImageResult> compressPhoto({
     required Uint8List bytes,
     required String fileName,
     String? mimeType,
     int maxWidth = 1080,
     int quality = 80,
   }) async {
-    return ProcessedPhoto(
+    return ProcessedImageResult(
       bytes: bytes,
       fileName: fileName,
       mimeType: mimeType ?? 'image/jpeg',
@@ -44,7 +44,7 @@ class _FakeCarouselSupabaseService extends Fake implements SupabaseService {
   User? get currentUser => _FakeUser();
 
   @override
-  Future<({String? fileId, String url})> uploadImageToImageKit({
+  Future<({String fileId, String url})> uploadImageToImageKit({
     required Uint8List bytes,
     required String fileName,
   }) async {

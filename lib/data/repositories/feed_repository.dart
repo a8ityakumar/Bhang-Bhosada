@@ -152,8 +152,8 @@ class FeedRepository {
           fileName: processed.fileName,
         );
         uploadedUrls.add(uploaded.url);
-        if (uploaded.fileId != null && uploaded.fileId!.isNotEmpty) {
-          uploadedIds.add(uploaded.fileId!);
+        if (uploaded.fileId.isNotEmpty) {
+          uploadedIds.add(uploaded.fileId);
         }
         totalSize += processed.bytes.lengthInBytes;
         savedFileName ??= processed.fileName;
