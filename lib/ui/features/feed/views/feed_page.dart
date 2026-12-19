@@ -82,6 +82,7 @@ class _FeedPageState extends State<FeedPage> {
   _HomeTabKind _selectedTab = _HomeTabKind.all;
   bool _headerVisible = true;
   double _lastScrollOffset = 0;
+  double _accumulatedScrollDelta = 0;
 
   bool _onScrollNotification(ScrollNotification notification) {
     if (notification.metrics.axis != Axis.vertical) return false;
@@ -89,11 +90,27 @@ class _FeedPageState extends State<FeedPage> {
     final delta = offset - _lastScrollOffset;
     _lastScrollOffset = offset;
 
-    if (offset <= 8 && !_headerVisible) {
-      setState(() => _headerVisible = true);
-    } else if (delta > 6 && offset > 60 && _headerVisible) {
+    if (offset <= 8) {
+      _accumulatedScrollDelta = 0;
+      if (!_headerVisible) {
+        setState(() => _headerVisible = true);
+      }
+      return false;
+    }
+
+    if (delta == 0) return false;
+    if ((_accumulatedScrollDelta > 0 && delta < 0) ||
+        (_accumulatedScrollDelta < 0 && delta > 0)) {
+      _accumulatedScrollDelta = delta;
+    } else {
+      _accumulatedScrollDelta += delta;
+    }
+
+    if (_accumulatedScrollDelta > 18 && offset > 40 && _headerVisible) {
+      _accumulatedScrollDelta = 0;
       setState(() => _headerVisible = false);
-    } else if (delta < -6 && !_headerVisible) {
+    } else if (_accumulatedScrollDelta < -10 && !_headerVisible) {
+      _accumulatedScrollDelta = 0;
       setState(() => _headerVisible = true);
     }
     return false;
@@ -467,26 +484,30 @@ class _FeedPageState extends State<FeedPage> {
                   ),
                 ),
               ),
-              AnimatedPositioned(
-                duration: headerAnimDuration,
-                curve: Curves.easeOutCubic,
-                top: _headerVisible ? 0 : -headerHeight,
+              Positioned(
+                top: 0,
                 left: 0,
                 right: 0,
-                child: FrostedGlassHeader(
-                  showBottomBorder: false,
-                  child: SafeArea(
-                    bottom: false,
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 640),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 6, 10, 4),
-                              child: Row(
-                                children: [
+                child: AnimatedSlide(
+                  duration: headerAnimDuration,
+                  curve: Curves.easeOutCubic,
+                  offset: _headerVisible ? Offset.zero : const Offset(0, -1),
+                  child: IgnorePointer(
+                    ignoring: !_headerVisible,
+                    child: FrostedGlassHeader(
+                      showBottomBorder: false,
+                      child: SafeArea(
+                        bottom: false,
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 640),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(16, 6, 10, 0),
+                                  child: Row(
+                                    children: [
                               Expanded(
                                 child: Semantics(
                                   header: true,
@@ -630,27 +651,11 @@ class _FeedPageState extends State<FeedPage> {
                                       width: 48,
                                       height: 48,
                                       child: Center(
-                                        child: Container(
-                                          padding: const EdgeInsets.all(2),
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: isDark
-                                                  ? Colors.white.withValues(
-                                                      alpha: 0.12,
-                                                    )
-                                                  : Colors.black.withValues(
-                                                      alpha: 0.08,
-                                                    ),
-                                              width: 0.7,
-                                            ),
-                                          ),
-                                          child: UserAvatar(
-                                            name: accountAvatarName,
-                                            avatarUrl: accountAvatarUrl,
-                                            radius: 16,
-                                            decorative: true,
-                                          ),
+                                        child: UserAvatar(
+                                          name: accountAvatarName,
+                                          avatarUrl: accountAvatarUrl,
+                                          radius: 16,
+                                          decorative: true,
                                         ),
                                       ),
                                     ),
@@ -665,9 +670,11 @@ class _FeedPageState extends State<FeedPage> {
                     ),
                   ),
                 ),
-              ),
-            ),
-            ),
+                ),
+                ),
+                ),
+                ),
+                ),
             ],
           ),
         );
@@ -677,6 +684,7 @@ class _FeedPageState extends State<FeedPage> {
 
   Widget _buildFilterTabs() {
     return UnderlineTabBar(
+      showBottomBorder: false,
       labels: _HomeTabKind.values
           .map((tab) => tab.label)
           .toList(growable: false),
@@ -685,6 +693,7 @@ class _FeedPageState extends State<FeedPage> {
         _selectedTab = _HomeTabKind.values[index];
         _headerVisible = true;
         _lastScrollOffset = 0;
+        _accumulatedScrollDelta = 0;
       }),
     );
   }

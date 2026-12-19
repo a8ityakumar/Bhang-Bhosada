@@ -50,7 +50,7 @@ class FrostedGlassSurface extends StatelessWidget {
     this.borderColor,
     this.backgroundOpacity,
     this.showShadow = true,
-    this.showBorder = true,
+    this.showBorder = false,
   });
 
   /// Inner widget displayed inside the frosted glass surface.
@@ -297,14 +297,12 @@ class FrostedPillChip extends StatelessWidget {
                     alpha: highContrast ? 0.92 : 0.42,
                   )
                 : Colors.white.withValues(alpha: highContrast ? 0.94 : 0.58)),
-        border: Border.all(
-          color: selected
-              ? theme.colorScheme.primary
-              : (isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.black.withValues(alpha: 0.05)),
-          width: 0.6,
-        ),
+        border: selected
+            ? Border.all(
+                color: theme.colorScheme.primary,
+                width: 0.6,
+              )
+            : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -569,15 +567,15 @@ class FrostedGlassHeader extends StatelessWidget {
 
     final body = DecoratedBox(
       decoration: BoxDecoration(
-        color: (isDark ? const Color(0xFF0A0B0E) : theme.scaffoldBackgroundColor)
-            .withValues(alpha: highContrast ? 0.94 : (isDark ? 0.44 : 0.60)),
+        color: (isDark ? const Color(0xFF000000) : theme.scaffoldBackgroundColor)
+            .withValues(alpha: highContrast ? 0.94 : (isDark ? 0.72 : 0.78)),
         border: showBottomBorder
             ? Border(
                 bottom: BorderSide(
                   color: isDark
-                      ? Colors.white.withValues(alpha: 0.06)
-                      : Colors.black.withValues(alpha: 0.05),
-                  width: 0.6,
+                      ? Colors.white.withValues(alpha: 0.04)
+                      : Colors.black.withValues(alpha: 0.04),
+                  width: 0.5,
                 ),
               )
             : null,

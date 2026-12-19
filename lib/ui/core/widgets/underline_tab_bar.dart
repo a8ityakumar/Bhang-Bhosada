@@ -10,6 +10,7 @@ class UnderlineTabBar extends StatelessWidget {
     required this.labels,
     required this.selectedIndex,
     required this.onSelect,
+    this.showBottomBorder = true,
   });
 
   /// Tab labels displayed horizontally in order.
@@ -21,18 +22,23 @@ class UnderlineTabBar extends StatelessWidget {
   /// Called when a tab is tapped.
   final ValueChanged<int> onSelect;
 
+  /// Whether to draw a subtle bottom hairline under the tab bar.
+  final bool showBottomBorder;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: theme.colorScheme.outlineVariant,
-            width: 0.55,
-          ),
-        ),
-      ),
+      decoration: showBottomBorder
+          ? BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: theme.colorScheme.outlineVariant,
+                  width: 0.5,
+                ),
+              ),
+            )
+          : null,
       child: Row(
         children: [
           for (var i = 0; i < labels.length; i++)

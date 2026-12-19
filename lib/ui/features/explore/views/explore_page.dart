@@ -73,6 +73,7 @@ class _ExplorePageState extends State<ExplorePage> {
   bool _loadingProfiles = false;
   bool _headerVisible = true;
   double _lastScrollOffset = 0;
+  double _accumulatedScrollDelta = 0;
 
   bool _onScrollNotification(ScrollNotification notification) {
     if (notification.metrics.axis != Axis.vertical) return false;
@@ -80,11 +81,27 @@ class _ExplorePageState extends State<ExplorePage> {
     final delta = offset - _lastScrollOffset;
     _lastScrollOffset = offset;
 
-    if (offset <= 8 && !_headerVisible) {
-      setState(() => _headerVisible = true);
-    } else if (delta > 6 && offset > 60 && _headerVisible) {
+    if (offset <= 8) {
+      _accumulatedScrollDelta = 0;
+      if (!_headerVisible) {
+        setState(() => _headerVisible = true);
+      }
+      return false;
+    }
+
+    if (delta == 0) return false;
+    if ((_accumulatedScrollDelta > 0 && delta < 0) ||
+        (_accumulatedScrollDelta < 0 && delta > 0)) {
+      _accumulatedScrollDelta = delta;
+    } else {
+      _accumulatedScrollDelta += delta;
+    }
+
+    if (_accumulatedScrollDelta > 18 && offset > 40 && _headerVisible) {
+      _accumulatedScrollDelta = 0;
       setState(() => _headerVisible = false);
-    } else if (delta < -6 && !_headerVisible) {
+    } else if (_accumulatedScrollDelta < -10 && !_headerVisible) {
+      _accumulatedScrollDelta = 0;
       setState(() => _headerVisible = true);
     }
     return false;
