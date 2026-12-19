@@ -76,38 +76,26 @@ class _ExplorePageState extends State<ExplorePage> {
   _SearchTab _selectedTab = _SearchTab.explore;
   List<AppProfile> _directoryProfiles = const <AppProfile>[];
   bool _loadingProfiles = false;
-  bool _headerVisible = true;
+  final ValueNotifier<double> _headerOffset = ValueNotifier<double>(0);
   double _lastScrollOffset = 0;
-  double _accumulatedScrollDelta = 0;
+  double _maxHeaderHideOffset = 160;
 
   bool _onScrollNotification(ScrollNotification notification) {
     if (notification.metrics.axis != Axis.vertical) return false;
-    final offset = notification.metrics.pixels.clamp(0.0, double.infinity);
-    final delta = offset - _lastScrollOffset;
-    _lastScrollOffset = offset;
+    final pixels = notification.metrics.pixels;
+    final clamped = pixels < 0 ? 0.0 : pixels;
+    final delta = clamped - _lastScrollOffset;
+    _lastScrollOffset = clamped;
 
-    if (offset <= 8) {
-      _accumulatedScrollDelta = 0;
-      if (!_headerVisible) {
-        setState(() => _headerVisible = true);
-      }
+    if (clamped <= 0) {
+      if (_headerOffset.value != 0) _headerOffset.value = 0;
       return false;
     }
 
     if (delta == 0) return false;
-    if ((_accumulatedScrollDelta > 0 && delta < 0) ||
-        (_accumulatedScrollDelta < 0 && delta > 0)) {
-      _accumulatedScrollDelta = delta;
-    } else {
-      _accumulatedScrollDelta += delta;
-    }
-
-    if (_accumulatedScrollDelta > 18 && offset > 40 && _headerVisible) {
-      _accumulatedScrollDelta = 0;
-      setState(() => _headerVisible = false);
-    } else if (_accumulatedScrollDelta < -10 && !_headerVisible) {
-      _accumulatedScrollDelta = 0;
-      setState(() => _headerVisible = true);
+    final next = (_headerOffset.value - delta).clamp(-_maxHeaderHideOffset, 0.0);
+    if (next != _headerOffset.value) {
+      _headerOffset.value = next;
     }
     return false;
   }
@@ -120,6 +108,7 @@ class _ExplorePageState extends State<ExplorePage> {
 
   @override
   void dispose() {
+    _headerOffset.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -343,10 +332,7 @@ class _ExplorePageState extends State<ExplorePage> {
 
         final topInset = MediaQuery.paddingOf(context).top;
         final headerHeight = topInset + 109;
-        final headerAnimDuration = frostedMotionDuration(
-          context,
-          const Duration(milliseconds: 220),
-        );
+        _maxHeaderHideOffset = headerHeight + 16;
 
         return Scaffold(
           backgroundColor: Colors.transparent,
@@ -373,22 +359,29 @@ class _ExplorePageState extends State<ExplorePage> {
                   ),
                 ),
               ),
-              AnimatedPositioned(
-                duration: headerAnimDuration,
-                curve: Curves.easeOutCubic,
-                top: _headerVisible ? 0 : -headerHeight,
+              Positioned(
+                top: 0,
                 left: 0,
                 right: 0,
-                child: FrostedGlassHeader(
-                  showBottomBorder: false,
-                  child: SafeArea(
-                    bottom: false,
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 640),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _headerOffset,
+                  builder: (context, offset, child) => IgnorePointer(
+                    ignoring: offset <= -_maxHeaderHideOffset + 4,
+                    child: Transform.translate(
+                      offset: Offset(0, offset),
+                      child: child,
+                    ),
+                  ),
+                  child: FrostedGlassHeader(
+                    showBottomBorder: false,
+                    child: SafeArea(
+                      bottom: false,
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 640),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
                             Padding(
                               padding: const EdgeInsets.fromLTRB(8, 6, 16, 6),
                               child: Row(
@@ -462,6 +455,7 @@ class _ExplorePageState extends State<ExplorePage> {
                     ),
                   ),
                 ),
+                ),
               ),
             ],
           ),
@@ -472,11 +466,12 @@ class _ExplorePageState extends State<ExplorePage> {
 
   Widget _buildFilterTabs() {
     return UnderlineTabBar(
+      showBottomBorder: false,
       labels: _SearchTab.values.map((t) => t.label).toList(growable: false),
       selectedIndex: _selectedTab.index,
       onSelect: (index) => setState(() {
         _selectedTab = _SearchTab.values[index];
-        _headerVisible = true;
+        _headerOffset.value = 0;
         _lastScrollOffset = 0;
       }),
     );
