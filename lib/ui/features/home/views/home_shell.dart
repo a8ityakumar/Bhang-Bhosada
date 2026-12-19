@@ -315,6 +315,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           profileRepository: widget.profileRepository,
           feedRepository: widget.feedRepository,
           feedViewModel: _feedViewModel,
+          chatRepository: widget.chatRepository,
           accountRepository: widget.accountRepository,
         ),
       ),
@@ -329,6 +330,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         feedRepository: widget.feedRepository,
         authRepository: widget.authRepository,
         profileRepository: widget.profileRepository,
+        chatRepository: widget.chatRepository,
         onEnsureSignedIn: _ensureSignedIn,
         onOpenProfileTab: _openAccountPage,
         onLongPressAccount:
@@ -340,6 +342,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         feedRepository: widget.feedRepository,
         authRepository: widget.authRepository,
         profileRepository: widget.profileRepository,
+        chatRepository: widget.chatRepository,
         onEnsureSignedIn: _ensureSignedIn,
         onBackPressed: () => _selectTab(0),
       ),

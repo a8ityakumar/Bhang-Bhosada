@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/utils/app_error_mapper.dart';
 import '../../../../data/repositories/account_repository.dart';
 import '../../../../data/repositories/auth_repository.dart';
+import '../../../../data/repositories/chat_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/app_profile.dart';
@@ -34,6 +35,7 @@ class ProfilePage extends StatefulWidget {
     required this.profileRepository,
     required this.feedRepository,
     required this.feedViewModel,
+    this.chatRepository,
     this.accountRepository,
   });
 
@@ -48,6 +50,9 @@ class ProfilePage extends StatefulWidget {
 
   /// Shared feed view model for syncing likes, bookmarks, and deletions.
   final FeedViewModel feedViewModel;
+
+  /// Optional repository forwarded to author profiles for direct messages.
+  final ChatRepository? chatRepository;
 
   /// Optional multi-account switcher repository.
   final AccountRepository? accountRepository;
@@ -210,6 +215,7 @@ class _ProfilePageState extends State<ProfilePage> {
               authRepository: widget.authRepository,
               feedViewModel: widget.feedViewModel,
               profileRepository: widget.profileRepository,
+              chatRepository: widget.chatRepository,
               onEnsureSignedIn: () async => widget.authRepository.isSignedIn,
             ),
           ),

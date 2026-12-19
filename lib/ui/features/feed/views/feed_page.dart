@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../data/repositories/auth_repository.dart';
+import '../../../../data/repositories/chat_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/activity_notification.dart';
@@ -45,6 +46,7 @@ class FeedPage extends StatefulWidget {
     required this.authRepository,
     required this.onEnsureSignedIn,
     this.profileRepository,
+    this.chatRepository,
     this.onOpenProfileTab,
     this.onLongPressAccount,
     this.onCreateTap,
@@ -64,6 +66,9 @@ class FeedPage extends StatefulWidget {
 
   /// Optional repository forwarded to author profile screens for follow actions.
   final ProfileRepository? profileRepository;
+
+  /// Optional repository forwarded to author profiles for direct messages.
+  final ChatRepository? chatRepository;
 
   /// Navigates directly to the user's Space profile tab.
   final VoidCallback? onOpenProfileTab;
@@ -211,6 +216,7 @@ class _FeedPageState extends State<FeedPage> {
           authRepository: widget.authRepository,
           feedViewModel: widget.viewModel,
           profileRepository: widget.profileRepository,
+          chatRepository: widget.chatRepository,
           onEnsureSignedIn: widget.onEnsureSignedIn,
         ),
       ),

@@ -192,6 +192,23 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
     }
   }
 
+  Future<void> _openDirectMessage(AppProfile profile) async {
+    final chatRepo = widget.chatRepository;
+    if (chatRepo == null) return;
+    if (!await widget.onEnsureSignedIn() || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChatThreadPage(
+          peer: profile,
+          chatRepository: chatRepo,
+          authRepository: widget.authRepository,
+          profileRepository: widget.profileRepository,
+          initialPresence: _presence,
+        ),
+      ),
+    );
+  }
+
   Future<void> _openProfileMenu(
     AppProfile profile, {
     required bool isOwnProfile,
@@ -259,7 +276,16 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                         );
                       },
                     ),
-                ] else
+                ] else ...[
+                  if (widget.chatRepository != null)
+                    ListTile(
+                      leading: const Icon(Icons.chat_bubble_outline_rounded),
+                      title: const Text('Message'),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        _openDirectMessage(profile);
+                      },
+                    ),
                   ListTile(
                     leading: Icon(
                       isFollowing
@@ -272,6 +298,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                       _handleToggleFollow();
                     },
                   ),
+                ],
                 ListTile(
                   leading: const Icon(Icons.ios_share_rounded),
                   title: const Text('Copy Profile Handle'),
@@ -390,26 +417,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                                   : _handleToggleFollow,
                               onMessageTap: !isOwnProfile &&
                                       widget.chatRepository != null
-                                  ? () async {
-                                      if (!await widget.onEnsureSignedIn() ||
-                                          !mounted) {
-                                        return;
-                                      }
-                                      await Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
-                                          builder: (_) => ChatThreadPage(
-                                            peer: profile,
-                                            chatRepository:
-                                                widget.chatRepository!,
-                                            authRepository:
-                                                widget.authRepository,
-                                            profileRepository:
-                                                widget.profileRepository,
-                                            initialPresence: _presence,
-                                          ),
-                                        ),
-                                      );
-                                    }
+                                  ? () => _openDirectMessage(profile)
                                   : null,
                             ),
                             if (authorPosts.isEmpty)

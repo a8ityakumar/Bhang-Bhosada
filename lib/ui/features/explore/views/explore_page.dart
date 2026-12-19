@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../data/repositories/auth_repository.dart';
+import '../../../../data/repositories/chat_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/app_profile.dart';
@@ -41,6 +42,7 @@ class ExplorePage extends StatefulWidget {
     required this.authRepository,
     required this.onEnsureSignedIn,
     this.profileRepository,
+    this.chatRepository,
     this.onBackPressed,
   });
 
@@ -58,6 +60,9 @@ class ExplorePage extends StatefulWidget {
 
   /// Repository used to load member accounts and follow state.
   final ProfileRepository? profileRepository;
+
+  /// Optional repository forwarded to author profiles for direct messages.
+  final ChatRepository? chatRepository;
 
   /// Called when tapping the top-left `<` button with no active search text.
   final VoidCallback? onBackPressed;
@@ -295,6 +300,7 @@ class _ExplorePageState extends State<ExplorePage> {
           authRepository: widget.authRepository,
           feedViewModel: widget.viewModel,
           profileRepository: widget.profileRepository,
+          chatRepository: widget.chatRepository,
           onEnsureSignedIn: widget.onEnsureSignedIn,
         ),
       ),
