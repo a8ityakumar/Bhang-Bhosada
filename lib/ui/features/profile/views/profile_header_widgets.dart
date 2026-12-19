@@ -5,7 +5,7 @@ import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../../domain/models/user_presence.dart';
 import '../../../core/utils/count_formatter.dart';
-import '../../../core/utils/safe_url_launcher.dart';
+import '../../../../core/utils/safe_url_launcher.dart';
 import '../../../../core/utils/media_url_helper.dart';
 import '../../../core/widgets/frosted_glass.dart';
 import '../../../core/widgets/role_badge.dart';
