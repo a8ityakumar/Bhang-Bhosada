@@ -67,15 +67,16 @@ class ChatRepository {
       final msg = latestByPeer[peerId]!;
       final peer = profilesById[peerId] ??
           AppProfile(id: peerId, displayName: 'Member');
+      final lastIsMine = msg.senderId == userId;
       summaries.add(
         ChatConversationSummary(
           peer: peer,
           lastMessage: msg.body,
           lastMessageAt: msg.createdAt,
-          lastMessageIsMine: msg.senderId == userId,
+          lastMessageIsMine: lastIsMine,
           presence: presenceResults[i],
-          unreadCount: unreadByPeer[peerId] ?? 0,
-          lastMessageReadAt: msg.senderId == userId ? msg.readAt : null,
+          unreadCount: lastIsMine ? 0 : (unreadByPeer[peerId] ?? 0),
+          lastMessageReadAt: lastIsMine ? msg.readAt : null,
         ),
       );
     }

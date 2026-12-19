@@ -433,6 +433,57 @@ void main() {
     await auth.dispose();
   });
 
+  testWidgets(
+      'ChatsPage never shows unread bubble on a conversation where my message is latest',
+      (WidgetTester tester) async {
+    final auth = _FakeAuthRepository();
+    final profile = _FakeProfileRepository();
+    final feed = _FakeFeedRepository();
+    final reportedUnreads = <int>[];
+    final chat = _FakeChatRepository()
+      ..conversations = <ChatConversationSummary>[
+        ChatConversationSummary(
+          peer: const AppProfile(
+            id: 'u2',
+            displayName: 'Riya Sharma',
+            username: 'riya',
+          ),
+          lastMessage: 'Hello!',
+          lastMessageAt: DateTime.now(),
+          lastMessageIsMine: true,
+          unreadCount: 2, // Simulate stale unread incoming rows from before reply.
+        ),
+      ];
+    final vm = FeedViewModel(
+      feedRepository: feed,
+      authRepository: auth,
+      profileRepository: profile,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: ChatsPage(
+          authRepository: auth,
+          profileRepository: profile,
+          chatRepository: chat,
+          feedViewModel: vm,
+          onEnsureSignedIn: () async => true,
+          onUnreadCountChanged: reportedUnreads.add,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey<String>('chat-unread-u2')), findsNothing);
+    expect(reportedUnreads.last, 0);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    vm.dispose();
+    await auth.dispose();
+  });
+
   testWidgets('ProfileBannerHeader shows Message button only on other profiles',
       (WidgetTester tester) async {
     var tapped = false;

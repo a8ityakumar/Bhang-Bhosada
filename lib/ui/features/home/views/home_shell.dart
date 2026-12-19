@@ -120,7 +120,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     try {
       final convos = await chatRepo.getConversations(myId);
       if (!mounted) return;
-      final total = convos.fold<int>(0, (sum, c) => sum + c.unreadCount);
+      final total = convos.fold<int>(
+        0,
+        (sum, c) => sum + (c.hasUnread ? c.unreadCount : 0),
+      );
       if (total != _unreadChatsCount) {
         setState(() => _unreadChatsCount = total);
       }

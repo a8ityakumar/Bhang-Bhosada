@@ -144,8 +144,8 @@ class ChatConversationSummary {
     );
   }
 
-  /// True when there is at least one unread message from [peer].
-  bool get hasUnread => unreadCount > 0;
+  /// True when the peer sent the latest message and there is at least one unread message.
+  bool get hasUnread => !lastMessageIsMine && unreadCount > 0;
 
   /// True when the caller's last message has been seen by [peer].
   bool get isLastMessageSeen => lastMessageIsMine && lastMessageReadAt != null;

@@ -91,7 +91,8 @@ class _ChatsPageState extends State<ChatsPage> {
   }
 
   void _emitUnreadCount(List<ChatConversationSummary> list) {
-    final total = list.fold<int>(0, (sum, c) => sum + c.unreadCount);
+    final total =
+        list.fold<int>(0, (sum, c) => sum + (c.hasUnread ? c.unreadCount : 0));
     widget.onUnreadCountChanged?.call(total);
   }
 
