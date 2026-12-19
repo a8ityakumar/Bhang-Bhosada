@@ -158,7 +158,7 @@ class _FullscreenImageGalleryDialogState
                   blurSigma: 12,
                   tintColor: const Color(0xFF0C0D10),
                   backgroundOpacity: 0.50,
-                  borderColor: Colors.white.withValues(alpha: 0.20),
+                  showBorder: false,
                   showShadow: false,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,

@@ -50,6 +50,7 @@ class FrostedGlassSurface extends StatelessWidget {
     this.borderColor,
     this.backgroundOpacity,
     this.showShadow = true,
+    this.showBorder = true,
   });
 
   /// Inner widget displayed inside the frosted glass surface.
@@ -78,6 +79,9 @@ class FrostedGlassSurface extends StatelessWidget {
 
   /// Whether to render a subtle depth shadow underneath the glass panel.
   final bool showShadow;
+
+  /// Whether to draw a thin translucent border around the glass panel.
+  final bool showBorder;
 
   @override
   Widget build(BuildContext context) {
@@ -109,10 +113,12 @@ class FrostedGlassSurface extends StatelessWidget {
       decoration: BoxDecoration(
         color: fillColor,
         borderRadius: radius,
-        border: Border.all(
-          color: hairlineColor,
-          width: 0.6,
-        ),
+        border: showBorder
+            ? Border.all(
+                color: hairlineColor,
+                width: 0.6,
+              )
+            : null,
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -228,9 +234,7 @@ class FrostedGlassCircleButton extends StatelessWidget {
                   ? const Color(0xFF0C0D10)
                   : (isDark ? const Color(0xFF18191E) : Colors.white),
               backgroundOpacity: translucentOverlay ? 0.34 : null,
-              borderColor: translucentOverlay
-                  ? Colors.white.withValues(alpha: 0.22)
-                  : null,
+              showBorder: !translucentOverlay,
               showShadow: !translucentOverlay,
               onTap: onPressed,
               child: SizedBox(

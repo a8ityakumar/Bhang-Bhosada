@@ -497,7 +497,7 @@ class _VideoThumbnailCard extends StatelessWidget {
                     blurSigma: 12,
                     tintColor: const Color(0xFF0C0D10),
                     backgroundOpacity: 0.36,
-                    borderColor: Colors.white.withValues(alpha: 0.24),
+                    showBorder: false,
                     showShadow: false,
                     child: const SizedBox(
                       width: 54,
@@ -517,7 +517,7 @@ class _VideoThumbnailCard extends StatelessWidget {
                       blurSigma: 12,
                       tintColor: const Color(0xFF0C0D10),
                       backgroundOpacity: 0.40,
-                      borderColor: Colors.white.withValues(alpha: 0.20),
+                      showBorder: false,
                       showShadow: false,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 9,

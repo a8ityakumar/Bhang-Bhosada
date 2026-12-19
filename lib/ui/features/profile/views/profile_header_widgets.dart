@@ -150,8 +150,7 @@ class ProfileBannerHeader extends StatelessWidget {
                               blurSigma: 12,
                               tintColor: const Color(0xFF0C0D10),
                               backgroundOpacity: 0.38,
-                              borderColor:
-                                  Colors.white.withValues(alpha: 0.20),
+                              showBorder: false,
                               showShadow: false,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
@@ -1179,7 +1178,7 @@ class MediaMosaicGrid extends StatelessWidget {
                             blurSigma: 10,
                             tintColor: const Color(0xFF0C0D10),
                             backgroundOpacity: 0.45,
-                            borderColor: Colors.white.withValues(alpha: 0.2),
+                            showBorder: false,
                             showShadow: false,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 7,

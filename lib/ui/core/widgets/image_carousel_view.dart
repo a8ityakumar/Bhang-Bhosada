@@ -121,7 +121,7 @@ class _ImageSlideshowViewState extends State<ImageSlideshowView> {
                     blurSigma: 12,
                     tintColor: const Color(0xFF0C0D10),
                     backgroundOpacity: 0.44,
-                    borderColor: Colors.white.withValues(alpha: 0.22),
+                    showBorder: false,
                     showShadow: false,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 9,
@@ -161,7 +161,7 @@ class _ImageSlideshowViewState extends State<ImageSlideshowView> {
                       blurSigma: 10,
                       tintColor: const Color(0xFF0C0D10),
                       backgroundOpacity: 0.36,
-                      borderColor: Colors.white.withValues(alpha: 0.16),
+                      showBorder: false,
                       showShadow: false,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,

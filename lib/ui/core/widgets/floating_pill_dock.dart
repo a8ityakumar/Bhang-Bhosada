@@ -62,6 +62,7 @@ class FloatingPillDock extends StatelessWidget {
             blurSigma: 16,
             tintColor: isDark ? const Color(0xFF141519) : Colors.white,
             backgroundOpacity: isDark ? 0.38 : 0.62,
+            showBorder: false,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -126,14 +127,6 @@ class _DockIconButton extends StatelessWidget {
                       ? Colors.white.withValues(alpha: 0.12)
                       : Colors.black.withValues(alpha: 0.08))
                   : Colors.transparent,
-              border: selected
-                  ? Border.all(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.18)
-                          : Colors.black.withValues(alpha: 0.10),
-                      width: 0.9,
-                    )
-                  : null,
             ),
             child: Center(
               child: AnimatedScale(
