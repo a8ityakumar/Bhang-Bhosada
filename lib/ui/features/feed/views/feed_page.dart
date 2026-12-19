@@ -16,7 +16,6 @@ import '../../../core/widgets/frosted_glass.dart';
 import '../../../core/widgets/underline_tab_bar.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../profile/views/author_profile_page.dart';
-import '../../profile/views/profile_header_widgets.dart';
 import '../view_models/feed_view_model.dart';
 import 'post_card.dart';
 import 'post_detail_sheet.dart';
@@ -234,74 +233,53 @@ class _FeedPageState extends State<FeedPage> {
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
-        var sheetSegment = 0;
-        return StatefulBuilder(
-          builder: (sheetContext, setSheetState) {
-            final theme = Theme.of(sheetContext);
-            return ListenableBuilder(
-              listenable: widget.viewModel,
-              builder: (sheetContext, _) {
-                final notifications = widget.viewModel.notifications;
-                final saved = widget.viewModel.allPosts
-                    .where((post) => post.isBookmarkedByMe)
-                    .toList(growable: false);
+        final theme = Theme.of(sheetContext);
+        return ListenableBuilder(
+          listenable: widget.viewModel,
+          builder: (sheetContext, _) {
+            final notifications = widget.viewModel.notifications;
 
-                return FrostedGlassSheet(
-                  child: SizedBox(
-                    height: MediaQuery.of(sheetContext).size.height * 0.76,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 4, 12, 12),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Semantics(
-                                  header: true,
-                                  child: Text(
-                                    'Activity',
-                                    style:
-                                        theme.textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
+            return FrostedGlassSheet(
+              child: SizedBox(
+                height: MediaQuery.of(sheetContext).size.height * 0.76,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 12, 12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                'Notifications',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
-                              if (sheetSegment == 0 &&
-                                  widget.viewModel.hasUnreadNotifications)
-                                TextButton(
-                                  onPressed:
-                                      widget.viewModel.markAllNotificationsRead,
-                                  child: const Text('Mark all read'),
-                                ),
-                            ],
+                            ),
                           ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                          child: ProfileSegmentBar(
-                            labels: const <String>['Notifications', 'Saved'],
-                            selectedIndex: sheetSegment,
-                            onSelect: (index) =>
-                                setSheetState(() => sheetSegment = index),
-                          ),
-                        ),
-                        const Divider(height: 1),
-                        Expanded(
-                          child: sheetSegment == 0
-                              ? _buildNotificationsList(
-                                  sheetContext,
-                                  theme,
-                                  notifications,
-                                )
-                              : _buildSavedList(sheetContext, theme, saved),
-                        ),
-                      ],
+                          if (widget.viewModel.hasUnreadNotifications)
+                            TextButton(
+                              onPressed:
+                                  widget.viewModel.markAllNotificationsRead,
+                              child: const Text('Mark all read'),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              },
+                    const Divider(height: 1),
+                    Expanded(
+                      child: _buildNotificationsList(
+                        sheetContext,
+                        theme,
+                        notifications,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             );
           },
         );
@@ -385,34 +363,6 @@ class _FeedPageState extends State<FeedPage> {
           },
         );
       },
-    );
-  }
-
-  Widget _buildSavedList(
-    BuildContext sheetContext,
-    ThemeData theme,
-    List<Post> saved,
-  ) {
-    if (saved.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            'Bookmark posts in your feed to revisit them here.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.only(bottom: 24),
-      itemCount: saved.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
-      itemBuilder: (_, index) => _buildTimelinePost(saved[index]),
     );
   }
 
