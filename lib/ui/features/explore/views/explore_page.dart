@@ -71,6 +71,24 @@ class _ExplorePageState extends State<ExplorePage> {
   _SearchTab _selectedTab = _SearchTab.explore;
   List<AppProfile> _directoryProfiles = const <AppProfile>[];
   bool _loadingProfiles = false;
+  bool _headerVisible = true;
+  double _lastScrollOffset = 0;
+
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical) return false;
+    final offset = notification.metrics.pixels.clamp(0.0, double.infinity);
+    final delta = offset - _lastScrollOffset;
+    _lastScrollOffset = offset;
+
+    if (offset <= 8 && !_headerVisible) {
+      setState(() => _headerVisible = true);
+    } else if (delta > 6 && offset > 60 && _headerVisible) {
+      setState(() => _headerVisible = false);
+    } else if (delta < -6 && !_headerVisible) {
+      setState(() => _headerVisible = true);
+    }
+    return false;
+  }
 
   @override
   void initState() {
@@ -301,7 +319,11 @@ class _ExplorePageState extends State<ExplorePage> {
         final collegeTags = widget.viewModel.availableCampusTags;
 
         final topInset = MediaQuery.paddingOf(context).top;
-        final headerHeight = topInset + 60;
+        final headerHeight = topInset + 109;
+        final headerAnimDuration = frostedMotionDuration(
+          context,
+          const Duration(milliseconds: 220),
+        );
 
         return Scaffold(
           backgroundColor: Colors.transparent,
@@ -310,95 +332,108 @@ class _ExplorePageState extends State<ExplorePage> {
               Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 640),
-                  child: RefreshIndicator(
-                    edgeOffset: headerHeight,
-                    onRefresh: _handleRefresh,
-                    child: _buildTabBody(
-                      context,
-                      theme: theme,
-                      query: query,
-                      accounts: accounts,
-                      allMatchingPosts: allMatchingPosts,
-                      collegeTags: collegeTags,
-                      topPadding: headerHeight,
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: _onScrollNotification,
+                    child: RefreshIndicator(
+                      edgeOffset: headerHeight,
+                      onRefresh: _handleRefresh,
+                      child: _buildTabBody(
+                        context,
+                        theme: theme,
+                        query: query,
+                        accounts: accounts,
+                        allMatchingPosts: allMatchingPosts,
+                        collegeTags: collegeTags,
+                        topPadding: headerHeight,
+                      ),
                     ),
                   ),
                 ),
               ),
-              Positioned(
-                top: 0,
+              AnimatedPositioned(
+                duration: headerAnimDuration,
+                curve: Curves.easeOutCubic,
+                top: _headerVisible ? 0 : -headerHeight,
                 left: 0,
                 right: 0,
                 child: FrostedGlassHeader(
+                  showBottomBorder: false,
                   child: SafeArea(
                     bottom: false,
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 640),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 6, 16, 6),
-                          child: Row(
-                            children: [
-                              FrostedGlassCircleButton(
-                                tooltip: 'Back to Home',
-                                icon: Icons.arrow_back_ios_new_rounded,
-                                onPressed: _handleBackTap,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: FrostedGlassSurface(
-                                  borderRadius: 999,
-                                  blurSigma: 14,
-                                  showShadow: false,
-                                  tintColor: isDark
-                                      ? const Color(0xFF1A1B20)
-                                      : Colors.white,
-                                  backgroundOpacity: isDark ? 0.44 : 0.62,
-                                  child: SizedBox(
-                                    height: 48,
-                                    child: TextField(
-                                      controller: _searchController,
-                                      onChanged:
-                                          widget.viewModel.setSearchQuery,
-                                      textInputAction: TextInputAction.search,
-                                      style: theme.textTheme.bodyMedium,
-                                      decoration: InputDecoration(
-                                        hintText: 'Search',
-                                        filled: false,
-                                        isDense: true,
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                          vertical: 13,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(8, 6, 16, 6),
+                              child: Row(
+                                children: [
+                                  FrostedGlassCircleButton(
+                                    tooltip: 'Back to Home',
+                                    icon: Icons.arrow_back_ios_new_rounded,
+                                    onPressed: _handleBackTap,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: FrostedGlassSurface(
+                                      borderRadius: 999,
+                                      blurSigma: 14,
+                                      showShadow: false,
+                                      tintColor: isDark
+                                          ? const Color(0xFF1A1B20)
+                                          : Colors.white,
+                                      backgroundOpacity: isDark ? 0.44 : 0.62,
+                                      child: SizedBox(
+                                        height: 48,
+                                        child: TextField(
+                                          controller: _searchController,
+                                          onChanged:
+                                              widget.viewModel.setSearchQuery,
+                                          textInputAction:
+                                              TextInputAction.search,
+                                          style: theme.textTheme.bodyMedium,
+                                          decoration: InputDecoration(
+                                            hintText: 'Search',
+                                            filled: false,
+                                            isDense: true,
+                                            contentPadding:
+                                                const EdgeInsets.symmetric(
+                                              vertical: 13,
+                                            ),
+                                            border: InputBorder.none,
+                                            enabledBorder: InputBorder.none,
+                                            focusedBorder: InputBorder.none,
+                                            prefixIcon: Icon(
+                                              Icons.search_rounded,
+                                              size: 20,
+                                              color: scheme.onSurfaceVariant,
+                                            ),
+                                            suffixIcon: query.isNotEmpty
+                                                ? IconButton(
+                                                    tooltip: 'Clear search',
+                                                    onPressed: () {
+                                                      _searchController.clear();
+                                                      widget.viewModel
+                                                          .setSearchQuery('');
+                                                    },
+                                                    icon: const Icon(
+                                                      Icons.close_rounded,
+                                                      size: 18,
+                                                    ),
+                                                  )
+                                                : null,
+                                          ),
                                         ),
-                                        border: InputBorder.none,
-                                        enabledBorder: InputBorder.none,
-                                        focusedBorder: InputBorder.none,
-                                        prefixIcon: Icon(
-                                          Icons.search_rounded,
-                                          size: 20,
-                                          color: scheme.onSurfaceVariant,
-                                        ),
-                                        suffixIcon: query.isNotEmpty
-                                            ? IconButton(
-                                                tooltip: 'Clear search',
-                                                onPressed: () {
-                                                  _searchController.clear();
-                                                  widget.viewModel
-                                                      .setSearchQuery('');
-                                                },
-                                                icon: const Icon(
-                                                  Icons.close_rounded,
-                                                  size: 18,
-                                                ),
-                                              )
-                                            : null,
                                       ),
                                     ),
                                   ),
-                                ),
+                                ],
                               ),
-                            ],
-                          ),
+                            ),
+                            _buildFilterTabs(),
+                          ],
                         ),
                       ),
                     ),
@@ -416,9 +451,11 @@ class _ExplorePageState extends State<ExplorePage> {
     return UnderlineTabBar(
       labels: _SearchTab.values.map((t) => t.label).toList(growable: false),
       selectedIndex: _selectedTab.index,
-      onSelect: (index) => setState(
-        () => _selectedTab = _SearchTab.values[index],
-      ),
+      onSelect: (index) => setState(() {
+        _selectedTab = _SearchTab.values[index];
+        _headerVisible = true;
+        _lastScrollOffset = 0;
+      }),
     );
   }
 
@@ -496,7 +533,6 @@ class _ExplorePageState extends State<ExplorePage> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(top: topPadding, bottom: 118),
       children: [
-        _buildFilterTabs(),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: Semantics(
@@ -575,17 +611,13 @@ class _ExplorePageState extends State<ExplorePage> {
     if (accounts.isEmpty && posts.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(0, topPadding, 0, 118),
+        padding: EdgeInsets.fromLTRB(24, topPadding + 48, 24, 118),
         children: [
-          _buildFilterTabs(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 48, 24, 0),
-            child: Text(
-              'No matching accounts, colleges, or posts found.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+          Text(
+            'No matching accounts, colleges, or posts found.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ],
@@ -596,7 +628,6 @@ class _ExplorePageState extends State<ExplorePage> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(top: topPadding, bottom: 118),
       children: [
-        _buildFilterTabs(),
         if (accounts.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
@@ -648,7 +679,6 @@ class _ExplorePageState extends State<ExplorePage> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(top: topPadding, bottom: 118),
       children: [
-        _buildFilterTabs(),
         if (collegeTags.isNotEmpty) ...[
           SizedBox(
             height: 54,
@@ -718,17 +748,13 @@ class _ExplorePageState extends State<ExplorePage> {
     if (accounts.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(0, topPadding, 0, 118),
+        padding: EdgeInsets.fromLTRB(24, topPadding + 48, 24, 118),
         children: [
-          _buildFilterTabs(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 48, 24, 0),
-            child: Text(
-              'No matching accounts found.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+          Text(
+            'No matching accounts found.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ],
@@ -738,17 +764,14 @@ class _ExplorePageState extends State<ExplorePage> {
     return ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(top: topPadding, bottom: 118),
-      itemCount: accounts.length + 1,
-      separatorBuilder: (_, index) => index == 0
-          ? const SizedBox.shrink()
-          : Divider(
-              height: 1,
-              thickness: 0.8,
-              color: theme.colorScheme.outlineVariant,
-            ),
+      itemCount: accounts.length,
+      separatorBuilder: (_, __) => Divider(
+        height: 1,
+        thickness: 0.6,
+        color: theme.colorScheme.outlineVariant,
+      ),
       itemBuilder: (context, index) {
-        if (index == 0) return _buildFilterTabs();
-        final profile = accounts[index - 1];
+        final profile = accounts[index];
         return _AccountResultRow(
           profile: profile,
           isMe: widget.viewModel.currentUserId == profile.id,
@@ -770,17 +793,13 @@ class _ExplorePageState extends State<ExplorePage> {
     if (posts.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(0, topPadding, 0, 118),
+        padding: EdgeInsets.fromLTRB(24, topPadding + 48, 24, 118),
         children: [
-          _buildFilterTabs(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 48, 24, 0),
-            child: Text(
-              emptyText,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+          Text(
+            emptyText,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ],
@@ -790,18 +809,13 @@ class _ExplorePageState extends State<ExplorePage> {
     return ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(top: topPadding, bottom: 118),
-      itemCount: posts.length + 1,
-      separatorBuilder: (_, index) => index == 0
-          ? const SizedBox.shrink()
-          : Divider(
-              height: 1,
-              thickness: 0.8,
-              color: theme.colorScheme.outlineVariant,
-            ),
-      itemBuilder: (context, index) {
-        if (index == 0) return _buildFilterTabs();
-        return _buildPostCard(posts[index - 1]);
-      },
+      itemCount: posts.length,
+      separatorBuilder: (_, __) => Divider(
+        height: 1,
+        thickness: 0.6,
+        color: theme.colorScheme.outlineVariant,
+      ),
+      itemBuilder: (context, index) => _buildPostCard(posts[index]),
     );
   }
 

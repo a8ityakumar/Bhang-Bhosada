@@ -95,8 +95,8 @@ class FrostedGlassSurface extends StatelessWidget {
 
     final hairlineColor = borderColor ??
         (isDark
-            ? Colors.white.withValues(alpha: highContrast ? 0.34 : 0.14)
-            : Colors.black.withValues(alpha: highContrast ? 0.28 : 0.08));
+            ? Colors.white.withValues(alpha: highContrast ? 0.28 : 0.07)
+            : Colors.black.withValues(alpha: highContrast ? 0.24 : 0.05));
 
     final diffusionOverlay = isDark
         ? Colors.white.withValues(alpha: 0.03)
@@ -111,7 +111,7 @@ class FrostedGlassSurface extends StatelessWidget {
         borderRadius: radius,
         border: Border.all(
           color: hairlineColor,
-          width: 0.9,
+          width: 0.6,
         ),
       ),
       child: DecoratedBox(
@@ -297,9 +297,9 @@ class FrostedPillChip extends StatelessWidget {
           color: selected
               ? theme.colorScheme.primary
               : (isDark
-                  ? Colors.white.withValues(alpha: 0.14)
-                  : Colors.black.withValues(alpha: 0.08)),
-          width: 0.9,
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : Colors.black.withValues(alpha: 0.05)),
+          width: 0.6,
         ),
       ),
       child: Row(
@@ -396,9 +396,9 @@ class FrostedGlassBar extends StatelessWidget implements PreferredSizeWidget {
         border: Border(
           bottom: BorderSide(
             color: isDark
-                ? Colors.white.withValues(alpha: 0.12)
-                : Colors.black.withValues(alpha: 0.08),
-            width: 0.8,
+                ? Colors.white.withValues(alpha: 0.07)
+                : Colors.black.withValues(alpha: 0.05),
+            width: 0.6,
           ),
         ),
       ),
@@ -492,9 +492,9 @@ class FrostedGlassSheet extends StatelessWidget {
         border: Border(
           top: BorderSide(
             color: isDark
-                ? Colors.white.withValues(alpha: 0.16)
-                : Colors.black.withValues(alpha: 0.08),
-            width: 0.9,
+                ? Colors.white.withValues(alpha: 0.09)
+                : Colors.black.withValues(alpha: 0.05),
+            width: 0.6,
           ),
         ),
       ),
@@ -571,9 +571,9 @@ class FrostedGlassHeader extends StatelessWidget {
             ? Border(
                 bottom: BorderSide(
                   color: isDark
-                      ? Colors.white.withValues(alpha: 0.10)
-                      : Colors.black.withValues(alpha: 0.08),
-                  width: 0.8,
+                      ? Colors.white.withValues(alpha: 0.06)
+                      : Colors.black.withValues(alpha: 0.05),
+                  width: 0.6,
                 ),
               )
             : null,

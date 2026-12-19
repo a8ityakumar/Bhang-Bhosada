@@ -259,7 +259,7 @@ class PostCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
                           color: theme.colorScheme.outlineVariant,
-                          width: 0.8,
+                          width: 0.55,
                         ),
                       ),
                       child: ImageSlideshowView(

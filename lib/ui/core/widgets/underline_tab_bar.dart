@@ -29,7 +29,7 @@ class UnderlineTabBar extends StatelessWidget {
         border: Border(
           bottom: BorderSide(
             color: theme.colorScheme.outlineVariant,
-            width: 0.8,
+            width: 0.55,
           ),
         ),
       ),

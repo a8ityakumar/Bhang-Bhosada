@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 abstract final class AppTheme {
   static const Color _lightBg = Color(0xFFF6F7FA);
   static const Color _lightSurface = Color(0xFFFFFFFF);
-  static const Color _lightBorder = Color(0xFFE1E5EE);
+  static const Color _lightBorder = Color(0xFFECEFF4);
   static const Color _lightInk = Color(0xFF0B0D12);
   static const Color _lightMuted = Color(0xFF525866);
 
   static const Color _darkBg = Color(0xFF000000);
   static const Color _darkSurface = Color(0xFF070709);
-  static const Color _darkBorder = Color(0xFF1C1C21);
+  static const Color _darkBorder = Color(0xFF121216);
   static const Color _darkInk = Color(0xFFFFFFFF);
   static const Color _darkMuted = Color(0xFF9E9EA8);
 
@@ -27,7 +27,7 @@ abstract final class AppTheme {
       surface: _lightSurface,
       onSurface: _lightInk,
       onSurfaceVariant: _lightMuted,
-      outline: const Color(0xFFCBD2E1),
+      outline: const Color(0xFFDDE2EC),
       outlineVariant: _lightBorder,
       surfaceContainerLowest: const Color(0xFFF0F2F7),
       surfaceContainerLow: const Color(0xFFF5F7FB),
@@ -58,7 +58,7 @@ abstract final class AppTheme {
       surface: _darkSurface,
       onSurface: _darkInk,
       onSurfaceVariant: _darkMuted,
-      outline: Color(0xFF2C2C33),
+      outline: Color(0xFF1F1F26),
       outlineVariant: _darkBorder,
       surfaceContainerLowest: _darkBg,
       surfaceContainerLow: Color(0xFF060608),
@@ -93,7 +93,7 @@ abstract final class AppTheme {
       materialTapTargetSize: MaterialTapTargetSize.padded,
       colorScheme: scheme,
       scaffoldBackgroundColor: scaffoldBg,
-      dividerTheme: DividerThemeData(color: border, thickness: 0.8, space: 1),
+      dividerTheme: DividerThemeData(color: border, thickness: 0.6, space: 1),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         foregroundColor: ink,

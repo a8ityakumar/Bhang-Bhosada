@@ -80,6 +80,24 @@ class FeedPage extends StatefulWidget {
 
 class _FeedPageState extends State<FeedPage> {
   _HomeTabKind _selectedTab = _HomeTabKind.all;
+  bool _headerVisible = true;
+  double _lastScrollOffset = 0;
+
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical) return false;
+    final offset = notification.metrics.pixels.clamp(0.0, double.infinity);
+    final delta = offset - _lastScrollOffset;
+    _lastScrollOffset = offset;
+
+    if (offset <= 8 && !_headerVisible) {
+      setState(() => _headerVisible = true);
+    } else if (delta > 6 && offset > 60 && _headerVisible) {
+      setState(() => _headerVisible = false);
+    } else if (delta < -6 && !_headerVisible) {
+      setState(() => _headerVisible = true);
+    }
+    return false;
+  }
 
   List<Post> _filteredPosts() {
     final kind = _selectedTab.mediaKind;
@@ -421,7 +439,11 @@ class _FeedPageState extends State<FeedPage> {
         final accountAvatarUrl = currentProfile?.avatarUrl;
 
         final topInset = MediaQuery.paddingOf(context).top;
-        final headerHeight = topInset + 58;
+        final headerHeight = topInset + 107;
+        final headerAnimDuration = frostedMotionDuration(
+          context,
+          const Duration(milliseconds: 220),
+        );
 
         return Scaffold(
           backgroundColor: isDark ? Colors.black : Colors.transparent,
@@ -430,32 +452,41 @@ class _FeedPageState extends State<FeedPage> {
               Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 640),
-                  child: RefreshIndicator(
-                    edgeOffset: headerHeight,
-                    onRefresh: widget.viewModel.refresh,
-                    child: _buildFeedBody(
-                      context,
-                      theme,
-                      posts,
-                      topPadding: headerHeight,
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: _onScrollNotification,
+                    child: RefreshIndicator(
+                      edgeOffset: headerHeight,
+                      onRefresh: widget.viewModel.refresh,
+                      child: _buildFeedBody(
+                        context,
+                        theme,
+                        posts,
+                        topPadding: headerHeight,
+                      ),
                     ),
                   ),
                 ),
               ),
-              Positioned(
-                top: 0,
+              AnimatedPositioned(
+                duration: headerAnimDuration,
+                curve: Curves.easeOutCubic,
+                top: _headerVisible ? 0 : -headerHeight,
                 left: 0,
                 right: 0,
                 child: FrostedGlassHeader(
+                  showBottomBorder: false,
                   child: SafeArea(
                     bottom: false,
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 640),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 6, 10, 4),
-                          child: Row(
-                            children: [
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 6, 10, 4),
+                              child: Row(
+                                children: [
                               Expanded(
                                 child: Semantics(
                                   header: true,
@@ -606,12 +637,12 @@ class _FeedPageState extends State<FeedPage> {
                                             border: Border.all(
                                               color: isDark
                                                   ? Colors.white.withValues(
-                                                      alpha: 0.20,
+                                                      alpha: 0.12,
                                                     )
                                                   : Colors.black.withValues(
-                                                      alpha: 0.12,
+                                                      alpha: 0.08,
                                                     ),
-                                              width: 0.9,
+                                              width: 0.7,
                                             ),
                                           ),
                                           child: UserAvatar(
@@ -629,11 +660,13 @@ class _FeedPageState extends State<FeedPage> {
                             ],
                           ),
                         ),
-                      ),
+                        _buildFilterTabs(),
+                      ],
                     ),
                   ),
                 ),
               ),
+            ),
             ],
           ),
         );
@@ -647,53 +680,62 @@ class _FeedPageState extends State<FeedPage> {
           .map((tab) => tab.label)
           .toList(growable: false),
       selectedIndex: _selectedTab.index,
-      onSelect: (index) => setState(
-        () => _selectedTab = _HomeTabKind.values[index],
-      ),
+      onSelect: (index) => setState(() {
+        _selectedTab = _HomeTabKind.values[index];
+        _headerVisible = true;
+        _lastScrollOffset = 0;
+      }),
     );
   }
 
   Widget _buildFeedFooter(ThemeData theme) {
-    final isLoadingMore = widget.viewModel.isLoadingMore;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 112),
+    final isDark = theme.brightness == Brightness.dark;
+    final baseBg = isDark ? Colors.black : theme.scaffoldBackgroundColor;
+    final subtleText = theme.colorScheme.onSurfaceVariant.withValues(
+      alpha: isDark ? 0.68 : 0.78,
+    );
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(24, 34, 24, 120),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            baseBg.withValues(alpha: 0.0),
+            baseBg.withValues(alpha: isDark ? 0.35 : 0.45),
+            baseBg,
+          ],
+          stops: const <double>[0.0, 0.45, 1.0],
+        ),
+      ),
       child: Column(
         children: [
-          if (isLoadingMore) ...[
-            const SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                semanticsLabel: 'Loading more posts',
+          Icon(
+            Icons.check_rounded,
+            size: 20,
+            color: subtleText,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'You’re all caught up',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.1,
+              color: theme.colorScheme.onSurface.withValues(
+                alpha: isDark ? 0.78 : 0.82,
               ),
             ),
-            const SizedBox(height: 12),
-          ] else ...[
-            Icon(
-              Icons.check_circle_outline_rounded,
-              size: 24,
-              color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Pull down to check for new posts.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: subtleText,
             ),
-            const SizedBox(height: 8),
-            Text(
-              widget.viewModel.hasMorePosts
-                  ? 'Scroll for more posts'
-                  : 'You’re all caught up',
-              style: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: theme.colorScheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Pull down to refresh or tap + below to post anything.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
+          ),
         ],
       ),
     );
@@ -747,79 +789,66 @@ class _FeedPageState extends State<FeedPage> {
 
     if (posts.isEmpty) {
       return ListView(
-        padding: EdgeInsets.fromLTRB(0, topPadding, 0, 120),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(24, topPadding + 32, 24, 120),
         children: [
-          _buildFilterTabs(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
-            child: FrostedGlassSurface(
-              borderRadius: 24,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
-              child: Column(
-                children: [
-                  Icon(
-                    Icons.upload_file_rounded,
-                    size: 40,
+          FrostedGlassSurface(
+            borderRadius: 24,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
+            child: Column(
+              children: [
+                Icon(
+                  Icons.upload_file_rounded,
+                  size: 40,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(height: 12),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Nothing in ${_selectedTab.label} yet',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Tap + below to share notes, photos, PDFs, or videos.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  const SizedBox(height: 12),
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'Nothing in ${_selectedTab.label} yet',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                ),
+                if (widget.onCreateTap != null) ...[
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: widget.onCreateTap,
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Create Post'),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Tap + below to share notes, photos, PDFs, or videos.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  if (widget.onCreateTap != null) ...[
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: widget.onCreateTap,
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('Create Post'),
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
           ),
         ],
       );
     }
 
-    return NotificationListener<ScrollNotification>(
-      onNotification: (notification) {
-        if (notification.metrics.pixels >=
-            notification.metrics.maxScrollExtent - 300) {
-          widget.viewModel.loadMorePosts();
+    return ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.only(top: topPadding),
+      itemCount: posts.length + 1,
+      separatorBuilder: (_, index) => index == posts.length - 1
+          ? const SizedBox.shrink()
+          : const Divider(height: 1, thickness: 0.6),
+      itemBuilder: (context, index) {
+        if (index < posts.length) {
+          return _buildTimelinePost(posts[index]);
         }
-        return false;
+        return _buildFeedFooter(theme);
       },
-      child: ListView.separated(
-        padding: EdgeInsets.only(top: topPadding),
-        itemCount: posts.length + 2,
-        separatorBuilder: (_, index) =>
-            index == 0 ? const SizedBox.shrink() : const Divider(height: 1),
-        itemBuilder: (context, index) {
-          if (index == 0) {
-            return _buildFilterTabs();
-          }
-          if (index <= posts.length) {
-            return _buildTimelinePost(posts[index - 1]);
-          }
-          return _buildFeedFooter(theme);
-        },
-      ),
     );
   }
 }

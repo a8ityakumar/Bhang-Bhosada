@@ -274,23 +274,32 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(FrostedGlassHeader), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(FrostedGlassHeader),
+          matching: find.text('All'),
+        ),
+        findsOneWidget,
+      );
 
-      final double initialFilterTop =
-          tester.getTopLeft(find.text('All')).dy;
       final double initialFirstPostTop =
           tester.getTopLeft(find.text('Campus update #0')).dy;
       final double headerBottom =
           tester.getBottomLeft(find.byType(FrostedGlassHeader)).dy;
-      expect(initialFilterTop, greaterThanOrEqualTo(headerBottom));
       expect(initialFirstPostTop, greaterThanOrEqualTo(headerBottom));
 
-      await tester.drag(find.byType(ListView), const Offset(0, -420));
+      // Scrolling down slides the merged header (title + filter tabs) up out of view.
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
       await tester.pumpAndSettle();
+      expect(
+        tester.getBottomLeft(find.byType(FrostedGlassHeader)).dy,
+        lessThanOrEqualTo(0),
+      );
 
-      expect(find.text('All'), findsNothing);
-      final double scrolledThirdPostTop =
-          tester.getTopLeft(find.text('Campus update #1')).dy;
-      expect(scrolledThirdPostTop, lessThan(headerBottom));
+      // Scrolling back up from mid-page slides the merged header right back down.
+      await tester.drag(find.byType(ListView), const Offset(0, 120));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.byType(FrostedGlassHeader)).dy, 0);
     },
   );
 }
