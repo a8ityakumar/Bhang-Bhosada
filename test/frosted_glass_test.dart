@@ -270,7 +270,7 @@ void main() {
       expect(initialFilterTop, greaterThanOrEqualTo(headerBottom));
       expect(initialFirstPostTop, greaterThanOrEqualTo(headerBottom));
 
-      await tester.drag(find.byType(ListView), const Offset(0, -350));
+      await tester.drag(find.byType(ListView), const Offset(0, -420));
       await tester.pumpAndSettle();
 
       expect(find.text('All'), findsNothing);
