@@ -8,6 +8,7 @@ import 'package:open_campus/domain/models/app_profile.dart';
 import 'package:open_campus/domain/models/media_kind.dart';
 import 'package:open_campus/domain/models/post.dart';
 import 'package:open_campus/ui/core/theme/app_theme.dart';
+import 'package:open_campus/ui/core/widgets/frosted_glass.dart';
 import 'package:open_campus/ui/core/widgets/user_avatar.dart';
 import 'package:open_campus/ui/features/feed/view_models/feed_view_model.dart';
 import 'package:open_campus/ui/features/feed/views/feed_page.dart';
@@ -134,6 +135,13 @@ void main() {
       expect(find.text('Share something on OpenCampus...'), findsNothing);
       expect(find.text('@a8ityakumar'), findsNWidgets(2));
       expect(find.text('1.3M'), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.byIcon(Icons.favorite_border_rounded),
+          matching: find.byType(FrostedGlassSurface),
+        ),
+        findsNothing,
+      );
 
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));

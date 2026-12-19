@@ -441,53 +441,47 @@ class _FeedPageState extends State<FeedPage> {
                                   button: true,
                                   excludeSemantics: true,
                                   label: 'Notifications & activity',
-                                  child: SizedBox(
-                                    width: 48,
-                                    height: 48,
-                                    child: Center(
-                                      child: FrostedGlassSurface(
-                                        borderRadius: 999,
-                                        blurSigma: 14,
-                                        showShadow: false,
-                                        onTap: _openActivitySheet,
-                                        child: SizedBox(
-                                          width: 40,
-                                          height: 40,
-                                          child: Center(
-                                            child: Stack(
-                                              clipBehavior: Clip.none,
-                                              children: [
-                                                Icon(
-                                                  Icons
-                                                      .favorite_border_rounded,
-                                                  size: 19,
-                                                  color: theme
-                                                      .colorScheme.onSurface,
-                                                ),
-                                                if (hasUnread)
-                                                  Positioned(
-                                                    top: -2,
-                                                    right: -3,
-                                                    child: Container(
-                                                      width: 7,
-                                                      height: 7,
-                                                      decoration: BoxDecoration(
-                                                        color: const Color(
-                                                          0xFFFF4D4F,
-                                                        ),
-                                                        shape: BoxShape.circle,
-                                                        border: Border.all(
-                                                          color: isDark
-                                                              ? Colors.black
-                                                              : theme
-                                                                  .scaffoldBackgroundColor,
-                                                          width: 1.2,
-                                                        ),
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      customBorder: const CircleBorder(),
+                                      onTap: _openActivitySheet,
+                                      child: SizedBox(
+                                        width: 48,
+                                        height: 48,
+                                        child: Center(
+                                          child: Stack(
+                                            clipBehavior: Clip.none,
+                                            children: [
+                                              Icon(
+                                                Icons.favorite_border_rounded,
+                                                size: 19,
+                                                color: theme
+                                                    .colorScheme.onSurface,
+                                              ),
+                                              if (hasUnread)
+                                                Positioned(
+                                                  top: -2,
+                                                  right: -3,
+                                                  child: Container(
+                                                    width: 7,
+                                                    height: 7,
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(
+                                                        0xFFFF4D4F,
+                                                      ),
+                                                      shape: BoxShape.circle,
+                                                      border: Border.all(
+                                                        color: isDark
+                                                            ? Colors.black
+                                                            : theme
+                                                                .scaffoldBackgroundColor,
+                                                        width: 1.2,
                                                       ),
                                                     ),
                                                   ),
-                                              ],
-                                            ),
+                                                ),
+                                            ],
                                           ),
                                         ),
                                       ),
